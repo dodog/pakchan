@@ -130,6 +130,8 @@
     "rawtherapee": "Beep6581/RawTherapee",
     "ruby": "ruby/ruby",
     "rust": "rust-lang/rust",
+    "rsync": "RsyncProject/rsync",  
+    "ostree": "ostreedev/ostree",      
     "shotcut": "mltframework/shotcut",
     "signal-desktop": "signalapp/Signal-Desktop",
     "steam": "ValveSoftware/steam-for-linux",
