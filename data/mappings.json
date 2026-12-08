@@ -16,7 +16,7 @@
     },
     "filezilla": {
       "parser": "filezilla",
-      "url": "https://filezilla-project.org/versions.php"
+      "url": "https://filezilla-project.org/newsfeed.php"
     },
     "gpsd": {
       "parser": "text_file",
