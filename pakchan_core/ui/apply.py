@@ -1,0 +1,846 @@
+"""Installing, updating and removing: confirmation, review, terminal."""
+
+import logging
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import gi
+from gi.repository import Adw, Gdk, GLib, Gtk, Pango
+
+from ..config import get_setting, set_setting
+from ..model import Package
+from ..system.apply_plan import (
+    askpass_env_prefix,
+    build_commands,
+    build_runner,
+    group_selection,
+    progress_verb,
+    unsafe_packages,
+)
+from ..system.aur import aur_info
+from ..system.flatpak_remotes import flatpak_remote_scopes, resolve_install_scopes
+from ..system.pkgbuild import aur_pkgbuild_review, bullet_list, local_build_date, review_lines
+from ..system.updates import pacman_install_preview, pacman_removal_preview, pacman_selection
+from ..util import aur_helper
+from .common import classify_selection
+
+log = logging.getLogger("pakchan")
+preview_log = logging.getLogger("pakchan.remove-preview")
+
+
+def _run_preview(preview, names: list, what: str) -> tuple:
+    """Run a pacman dry run on a worker thread; (None, None) if nothing to ask or it crashed."""
+    if not names:
+        return (None, None)
+    try:
+        return preview(names)
+    except Exception:  # noqa: BLE001 - thread boundary: the dialog must get a result
+        preview_log.exception("%s preview crashed", what)
+        return (None, None)
+
+
+# Vte gives us a real embedded terminal
+try:
+    gi.require_version("Vte", "3.91")
+    from gi.repository import Vte
+except (ImportError, ValueError):
+    Vte = None
+
+
+_HAVE_VTE = Vte is not None
+
+
+# Minimal self-contained SUDO_ASKPASS fallback
+_ASKPASS_GTK_SCRIPT = """#!/usr/bin/env python3
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Gtk, Adw, Gio
+
+class AskpassApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="com.pakchan.askpass",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.connect("activate", self.on_activate)
+        self.cancelled = False
+
+    def on_activate(self, app):
+        self.win = Adw.ApplicationWindow(application=app)
+        self.win.set_title("Authentication Required")
+        self.win.set_default_size(380, -1)
+        self.win.set_resizable(False)
+        self.win.connect("close-request", self.on_close_request)
+
+        toolbar_view = Adw.ToolbarView()
+        toolbar_view.add_top_bar(Adw.HeaderBar())
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(6)
+        box.set_margin_bottom(24)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
+
+        heading = Gtk.Label(label="Authentication required")
+        heading.add_css_class("title-3")
+        heading.set_halign(Gtk.Align.START)
+        box.append(heading)
+
+        body = Gtk.Label(label="Enter your password to continue:")
+        body.set_halign(Gtk.Align.START)
+        box.append(body)
+
+        self.entry = Gtk.PasswordEntry()
+        self.entry.set_show_peek_icon(True)
+        self.entry.connect("activate", lambda *_a: self.submit_password())
+        box.append(self.entry)
+
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_box.set_halign(Gtk.Align.END)
+        btn_box.set_margin_top(6)
+        cancel_btn = Gtk.Button(label="Cancel")
+        cancel_btn.connect("clicked", lambda *_a: self.cancel())
+        ok_btn = Gtk.Button(label="OK")
+        ok_btn.add_css_class("suggested-action")
+        ok_btn.connect("clicked", lambda *_a: self.submit_password())
+        btn_box.append(cancel_btn)
+        btn_box.append(ok_btn)
+        box.append(btn_box)
+
+        toolbar_view.set_content(box)
+        self.win.set_content(toolbar_view)
+        self.win.present()
+        self.entry.grab_focus()
+
+    def on_close_request(self, *_a):
+        self.cancel()
+        return True
+
+    def cancel(self):
+        self.cancelled = True
+        self.quit()
+
+    def submit_password(self):
+        sys.stdout.write(self.entry.get_text() + "\\n")
+        sys.stdout.flush()
+        self.quit()
+
+app = AskpassApp()
+app.run(None)
+sys.exit(1 if app.cancelled else 0)
+"""
+
+
+# Strip ANSI codes from raw pty output for the no-Vte fallback view
+_ANSI_ESCAPE_RE = re.compile(
+    r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
+)
+
+
+_VER_OP_RE = re.compile(r"[<>=].*$")
+
+
+class ApplyMixin:
+    """Installing, updating and removing: confirmation, review, terminal."""
+
+    def _pkg_conflicts(self, pkg: Package) -> set:
+        """Bare package names this package declares in Conflicts=."""
+        info = None
+        if pkg.repo == "pacman":
+            info = self.pacman_sync_full.get(pkg.name)
+        elif pkg.repo == "aur":
+            info = aur_info(pkg.name)
+        if not info:
+            return set()
+        raw = info.get("conflicts", "")
+        return {_VER_OP_RE.sub("", c).strip() for c in raw.split(",") if c.strip()}
+
+    def _classify_batch_conflicts(self, sel: list):
+        """Checks each package about to be installed against its declared conflicts."""
+        installs = [p for p in sel if not p.installed]
+        removals = {p.name for p in sel if p.marked_remove}
+        installed_names = {p.name for p in self.all_packages if p.installed}
+        resolved, unresolved = [], []
+        for p in installs:
+            for c in self._pkg_conflicts(p):
+                if c == p.name:
+                    continue  # a package can't conflict with itself
+                if c in removals:
+                    resolved.append((p, c))
+                elif c in installed_names:
+                    unresolved.append((p, c))
+        return resolved, unresolved
+
+    def _build_update_panel(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.add_css_class("update-panel")
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.set_margin_start(10)
+        header.set_margin_end(10)
+        header.set_margin_top(6)
+        header.set_margin_bottom(6)
+        self.update_spinner = Gtk.Spinner()
+        header.append(self.update_spinner)
+        self.update_status_lbl = Gtk.Label(label="Updating…")
+        self.update_status_lbl.set_xalign(0)
+        self.update_status_lbl.set_hexpand(True)
+        self.update_status_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        header.append(self.update_status_lbl)
+        # Collapsed by default
+        self.update_expand_btn = Gtk.Button(icon_name="pan-down-symbolic")
+        self.update_expand_btn.add_css_class("flat")
+        self.update_expand_btn.set_tooltip_text("Show details")
+        self.update_expand_btn.connect("clicked", self._on_toggle_update_log)
+        header.append(self.update_expand_btn)
+        self.update_close_btn = Gtk.Button(icon_name="window-close-symbolic")
+        self.update_close_btn.add_css_class("flat")
+        self.update_close_btn.set_tooltip_text("Hide panel")
+        self.update_close_btn.connect("clicked", self._hide_update_panel)
+        header.append(self.update_close_btn)
+        box.append(header)
+
+        # Plain show/hide
+        self.update_log_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.update_log_box.set_visible(False)
+        self.update_log_box.append(Gtk.Separator())
+
+        # Terminal or plain-text fallback
+        if _HAVE_VTE:
+            self.vte_term = Vte.Terminal()
+            self.vte_term.set_size_request(-1, 220)
+            self.vte_term.set_hexpand(True)
+            self.vte_term.connect("child-exited", self._on_update_child_exited)
+            self.vte_sc = Gtk.ScrolledWindow()
+            self.vte_sc.set_child(self.vte_term)
+            self.update_log_box.append(self.vte_sc)
+        else:
+            self.vte_sc = None
+
+        # Plain scrolling log used whenever there's no pty involved
+        self.update_textview = Gtk.TextView()
+        self.update_textview.set_editable(False)
+        self.update_textview.set_cursor_visible(False)
+        self.update_textview.set_wrap_mode(Gtk.WrapMode.CHAR)
+        self.update_textview.add_css_class("update-log")
+        self.textview_sc = Gtk.ScrolledWindow()
+        self.textview_sc.set_child(self.update_textview)
+        self.textview_sc.set_size_request(-1, 220)
+        self.textview_sc.set_visible(not _HAVE_VTE)
+        self.update_log_box.append(self.textview_sc)
+
+        box.append(self.update_log_box)
+        return box
+
+    def _hide_update_panel(self, *_a):
+        """Hide the panel. The details are folded first: hiding the panel while the terminal is
+        showing leaves a blank strip behind (the revealer keeps its old height)."""
+        self.update_log_box.set_visible(False)
+        self.update_expand_btn.set_icon_name("pan-down-symbolic")
+        self.update_expand_btn.set_tooltip_text("Show details")
+        self.update_revealer.set_reveal_child(False)
+
+    def _on_toggle_update_log(self, btn):
+        expanded = self.update_log_box.get_visible()
+        self.update_log_box.set_visible(not expanded)
+        btn.set_icon_name("pan-up-symbolic" if not expanded else "pan-down-symbolic")
+        btn.set_tooltip_text("Hide details" if not expanded else "Show details")
+
+    def _apply_updates(self, btn):
+        sel = [p for p in self._selectable_pool() if p.checked]
+        if not sel:
+            return
+        self._confirm_and_apply(sel)
+
+    def _confirm_and_apply(self, sel: list):
+        # AUR installs and updates need an AUR helper (yay/paru) to actually run; removals do not
+        aur_needs_helper = [p for p in sel if p.repo == "aur" and not p.marked_remove]
+        if aur_needs_helper and not aur_helper():
+            names = ", ".join(p.name for p in aur_needs_helper[:3])
+            if len(aur_needs_helper) > 3:
+                names += f", and {len(aur_needs_helper) - 3} more"
+            dlg = Adw.AlertDialog(
+                heading="AUR helper required",
+                body=f"Installing or updating {names} from the AUR needs a helper like "
+                f"yay or paru, which isn't installed. Install one first, "
+                f"then try again.",
+            )
+            dlg.add_response("ok", "OK")
+            dlg.present(self)
+            return
+
+        # Conflict check (see _classify_batch_conflicts)
+        _resolved, unresolved = self._classify_batch_conflicts(sel)
+        if unresolved:
+            lines = "\n".join(f"• {p.name} conflicts with {c}" for p, c in unresolved[:5])
+            if len(unresolved) > 5:
+                lines += f"\n…and {len(unresolved) - 5} more"
+            dlg = Adw.AlertDialog(
+                heading="Conflicting packages selected",
+                body=(
+                    f"{lines}\n\nInstalling these while the conflicting "
+                    f"package stays installed can leave pacman/the AUR "
+                    f"helper stuck trying to resolve it. Either uncheck "
+                    f"the install, or also check the conflicting package "
+                    f"so it's removed as part of the same batch."
+                ),
+            )
+            dlg.add_response("ok", "OK")
+            dlg.present(self)
+            return
+
+        pacman_rm = [p.name for p in sel if p.marked_remove and p.repo in ("pacman", "aur")]
+        pacman_inst = self._pacman_preview_names(sel)
+        if not pacman_rm and not pacman_inst:
+            self._show_confirm(sel, None)
+            return
+        if self._preview_busy:
+            return
+        self._preview_busy = True
+        self.apply_btn.set_sensitive(False)
+        threading.Thread(
+            target=self._bg_preview, args=(sel, pacman_rm, pacman_inst), daemon=True
+        ).start()
+
+    def _pacman_preview_names(self, sel: list) -> list:
+        """The pacman packages to dry-run before asking: all of them, unless the command is a
+        full upgrade (-Syu), which has no short list of what it pulls in."""
+        chosen, _updating, full = pacman_selection(sel, self.all_packages)
+        return [] if full else [p.name for p in chosen]
+
+    def _bg_preview(self, sel: list, rm_names: list, inst_names: list):
+        rm_res = _run_preview(pacman_removal_preview, rm_names, "removal")
+        inst_res = _run_preview(pacman_install_preview, inst_names, "install")
+        GLib.idle_add(self._preview_done, sel, rm_res, inst_res)
+
+    def _preview_done(self, sel: list, rm_res: tuple, inst_res: tuple):
+        self._preview_busy = False
+        self.apply_btn.set_sensitive(self._checked_count() > 0)
+        extra, rm_problem = rm_res
+        if rm_problem:
+            dlg = Adw.AlertDialog(
+                heading="Cannot uninstall",
+                body=(
+                    "Other packages still need what you are removing:\n"
+                    f"{bullet_list(rm_problem, 6)}\n\n"
+                    "Also select the packages that need it, or uncheck this one."
+                ),
+            )
+            dlg.add_response("ok", "OK")
+            dlg.present(self)
+            return False
+        items, inst_problem = inst_res
+        if inst_problem:
+            dlg = Adw.AlertDialog(
+                heading="Cannot install or update these packages",
+                body=(
+                    "Pacman refuses this selection:\n"
+                    f"{bullet_list(inst_problem, 6)}\n\n"
+                    "Also select the packages that need them (Updates tab → Select all), "
+                    "or uncheck this one."
+                ),
+            )
+            dlg.add_response("ok", "OK")
+            dlg.present(self)
+            return False
+        self._show_confirm(sel, extra, self._needed_lines(sel, items))
+        return False
+
+    def _needed_lines(self, sel: list, items: list | None) -> list:
+        """The packages pacman pulls in beyond the selection, one line each: old and new version,
+        and which selected package needs it (with the version it asks for) when that is known."""
+        if not items:
+            return []
+        chosen = {p.name for p in sel if p.repo == "pacman" and not p.marked_remove}
+        installed = {p.name: p.version for p in self.all_packages if p.repo == "pacman"}
+        wanted: dict[str, list] = {}
+        for name in sorted(chosen):
+            for dep in self.pacman_sync_full.get(name, {}).get("depends", "").split(","):
+                dep = dep.strip()
+                dep_name = _VER_OP_RE.sub("", dep).strip()
+                if dep_name:
+                    wanted.setdefault(dep_name, []).append((name, dep))
+        lines = []
+        for name, version in items:
+            if name in chosen:
+                continue
+            old = installed.get(name)
+            text = f"{name} {old} → {version}" if old else f"{name} {version} (new)"
+            if name in wanted:
+                who, req = wanted[name][0]
+                text += f" — needed by {who}" + (f": {req}" if req != name else "")
+            lines.append(text)
+        return lines
+
+    def _show_confirm(self, sel: list, extra: list | None, needed: list | None = None):
+        installs, removals, _updates = classify_selection(sel)
+        all_installs = len(installs) == len(sel)
+        any_installs = bool(installs)
+        removal_only = bool(removals) and len(removals) == len(sel)
+        if removal_only:
+            names = ", ".join(p.name for p in removals[:5])
+            if len(removals) > 5:
+                names += f", and {len(removals) - 5} more"
+            heading, verb = "Uninstall selected packages?", "Uninstall"
+            if extra is None:
+                body = (
+                    f"Remove {names} and "
+                    f"{'its' if len(removals) == 1 else 'their'} unused dependencies."
+                )
+            elif extra:
+                body = f"Remove {names} and these unused dependencies:\n{bullet_list(extra)}"
+            else:
+                body = f"Remove {names}."
+        elif removals or (any_installs and not all_installs):
+            heading, verb = "Apply selected changes?", "Apply"
+            body = (
+                f"{verb} {len(sel)} package(s)"
+                + (f", including {len(removals)} removal(s)" if removals else "")
+                + "."
+            )
+        elif all_installs:
+            heading, verb = "Install selected packages?", "Install"
+            body = f"{verb} {len(sel)} package(s)."
+        else:
+            heading, verb = "Update selected packages?", "Update"
+            body = f"{verb} {len(sel)} package(s)."
+        if extra and not removal_only:
+            body += f"\n\nThese unused dependencies will be removed too:\n{bullet_list(extra)}"
+        if needed and not removal_only:
+            body += (
+                "\n\nPacman will also install or update these, because the selection "
+                f"needs them:\n{bullet_list(needed, 8)}"
+            )
+        # Partial upgrade risk warning
+        if (
+            any(not p.installed and p.repo in ("pacman", "aur") for p in sel)
+            and self._local_db_has_pending()
+        ):
+            body += (
+                "\n\nThere are updates waiting to be processed. It is recommended "
+                "that you perform a full update before installing new packages to "
+                "avoid a partial system update (Updates tab → Select all). "
+                "You can still start the installation right now."
+            )
+        dlg = Adw.AlertDialog(heading=heading, body=body)
+        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("apply", verb)
+        # A pure removal batch gets the destructive (red) styling instead
+        appearance = (
+            Adw.ResponseAppearance.DESTRUCTIVE if removal_only else Adw.ResponseAppearance.SUGGESTED
+        )
+        dlg.set_response_appearance("apply", appearance)
+        dlg.set_default_response("apply")
+        dlg.set_close_response("cancel")
+        dlg.connect("response", self._on_apply_dialog_response, sel)
+        dlg.present(self)
+
+    def _on_apply_dialog_response(self, dlg, response, sel: list):
+        if response == "apply":
+            self._review_then_apply(sel)
+
+    def _review_then_apply(self, sel: list):
+        """AUR updates: first look at what changed in their PKGBUILDs"""
+        aur = [
+            p
+            for p in sel
+            if p.repo == "aur" and p.installed and p.has_update and not p.marked_remove
+        ]
+        if not aur or not get_setting("pkgbuild_diff"):
+            self._do_apply(sel)
+            return
+        if self._review_busy:
+            return
+        self._review_busy = True
+        self.apply_btn.set_sensitive(False)
+        self.footer.set_text("Checking PKGBUILD changes…")
+        threading.Thread(target=self._bg_pkgbuild_review, args=(sel, aur), daemon=True).start()
+
+    def _bg_pkgbuild_review(self, sel: list, pkgs: list):
+        def one(p) -> dict:
+            try:
+                return aur_pkgbuild_review(p.name, p.version, local_build_date(p.name))
+            except Exception as e:  # one broken review must not sink the others
+                log.exception("PKGBUILD review of %s crashed", p.name)
+                return {"name": p.name, "installed": p.version, "error": str(e)}
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            reviews = list(ex.map(one, pkgs))
+        GLib.idle_add(self._pkgbuild_review_done, sel, reviews)
+
+    def _pkgbuild_review_done(self, sel: list, reviews: list):
+        self._review_busy = False
+        self.apply_btn.set_sensitive(True)
+        self._update_footer()
+        if all(r.get("unchanged") for r in reviews):
+            self._show_toast("No PKGBUILD changes since the installed versions.")
+            self._do_apply(sel)
+        else:
+            self._show_pkgbuild_review(sel, reviews)
+
+    def _show_pkgbuild_review(self, sel: list, reviews: list) -> Adw.Window:
+        """Read-only diff of the PKGBUILDs; Continue starts the update, Cancel leaves it."""
+        win = Adw.Window(transient_for=self, modal=True, title="Review PKGBUILD changes")
+        win.set_default_size(920, 660)
+        buf = Gtk.TextBuffer()
+
+        def tint(r, g, b, a=0.22):
+            c = Gdk.RGBA()
+            c.red, c.green, c.blue, c.alpha = r, g, b, a
+            return c
+
+        buf.create_tag("heading", weight=Pango.Weight.BOLD, scale=1.2, pixels_above_lines=10)
+        buf.create_tag("file", weight=Pango.Weight.BOLD, pixels_above_lines=8)
+        buf.create_tag("note", style=Pango.Style.ITALIC)
+        buf.create_tag("error", foreground_rgba=tint(0.88, 0.11, 0.14, 1.0))
+        buf.create_tag("meta", foreground_rgba=tint(0.54, 0.54, 0.54, 1.0))
+        buf.create_tag("hunk", foreground_rgba=tint(0.21, 0.52, 0.89, 1.0))
+        for kind, rgb in (("added", (0.18, 0.76, 0.49)), ("removed", (0.88, 0.11, 0.14))):
+            try:  # tint the whole line where GTK can, else only the text
+                buf.create_tag(kind, paragraph_background_rgba=tint(*rgb))
+            except TypeError:
+                buf.create_tag(kind, background_rgba=tint(*rgb))
+        for line, kind in review_lines(reviews):
+            if kind == "plain":
+                buf.insert(buf.get_end_iter(), line + "\n")
+            else:
+                buf.insert_with_tags_by_name(buf.get_end_iter(), line + "\n", kind)
+
+        view = Gtk.TextView.new_with_buffer(buf)
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_monospace(True)
+        view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        for side in ("left", "right", "top", "bottom"):
+            getattr(view, f"set_{side}_margin")(12)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_child(view)
+        scroller.set_vexpand(True)
+
+        cancel = Gtk.Button(label="Cancel")
+        go = Gtk.Button(label="Continue update")
+        go.add_css_class("suggested-action")
+        cancel.connect("clicked", lambda _b: win.close())
+        go.connect("clicked", lambda _b: (win.close(), self._do_apply(sel)))
+        bar = Gtk.Box(spacing=8)
+        bar.set_halign(Gtk.Align.END)
+        for m in ("top", "bottom", "start", "end"):
+            getattr(bar, f"set_margin_{m}")(10)
+        bar.append(cancel)
+        bar.append(go)
+
+        header = Adw.HeaderBar()
+        header.set_title_widget(
+            Adw.WindowTitle(
+                title="Review PKGBUILD changes",
+                subtitle=f"{len(reviews)} AUR package{'s' if len(reviews) != 1 else ''} to update",
+            )
+        )
+        content = Adw.ToolbarView()
+        content.add_top_bar(header)
+        content.set_content(scroller)
+        content.add_bottom_bar(bar)
+        win.set_content(content)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect(
+            "key-pressed",
+            lambda _c, keyval, *_a: win.close() or True if keyval == Gdk.KEY_Escape else False,
+        )
+        win.add_controller(keys)
+        win.present()
+        return win
+
+    def _make_askpass_script(self) -> str | None:
+        """graphical password prompt"""
+        try:
+            d = tempfile.mkdtemp(prefix="pakchan-askpass-")
+            gtk_fallback = Path(d) / "askpass_gtk.py"
+            gtk_fallback.write_text(_ASKPASS_GTK_SCRIPT)
+            gtk_fallback.chmod(0o755)
+            env_lines = "\n".join(
+                f"export {var}={shlex.quote(val)}"
+                for var in (
+                    "DISPLAY",
+                    "XAUTHORITY",
+                    "WAYLAND_DISPLAY",
+                    "XDG_RUNTIME_DIR",
+                    "DBUS_SESSION_BUS_ADDRESS",
+                )
+                for val in [os.environ.get(var, "")]
+                if val
+            )
+            script = Path(d) / "askpass"
+            script.write_text(
+                "#!/bin/sh\n"
+                f"{env_lines}\n"
+                "if command -v zenity >/dev/null 2>&1; then\n"
+                "    exec zenity --password --title='Authentication required'\n"
+                "elif command -v kdialog >/dev/null 2>&1; then\n"
+                "    exec kdialog --password 'Enter your password:'\n"
+                "else\n"
+                f"    exec python3 {shlex.quote(str(gtk_fallback))}\n"
+                "fi\n"
+            )
+            script.chmod(0o755)
+            return str(script)
+        except OSError:
+            return None
+
+    def _drop_unsafe_packages(self, sel: list) -> list:
+        """Leave out packages whose name must not reach a shell command, and say so."""
+        rejected = unsafe_packages(sel)
+        if not rejected:
+            return sel
+        rej_ids = {id(p) for p in rejected}
+        msg = f"Skipped {len(rejected)} package(s) with unsafe names: " + ", ".join(
+            repr(p.name)[:60] for p in rejected[:3]
+        )
+        log.warning("%s", msg)
+        self.footer.set_text(msg)
+        return [p for p in sel if id(p) not in rej_ids]
+
+    def _flatpak_install_scopes(self, sel: list, chosen: str) -> dict | None:
+        """Where each new Flatpak goes ("system"/"user"; "" = leave it to Flatpak).
+
+        None means the user is being asked and the apply starts again with the answer."""
+        remotes = list(
+            dict.fromkeys(
+                p.remote or "flathub" for p in sel if p.repo == "flatpak" and not p.installed
+            )
+        )
+        if not remotes:
+            return {}
+        preference = chosen or get_setting("flatpak_install_scope")
+        scopes, ask = resolve_install_scopes(remotes, flatpak_remote_scopes(), preference)
+        if ask:
+            self._ask_flatpak_scope(sel, ask)
+            return None
+        return scopes
+
+    def _ask_flatpak_scope(self, sel: list, remotes: list):
+        dlg = Adw.AlertDialog(
+            heading="Where should the app be installed?",
+            body=f"{', '.join(remotes)} is set up both for all users (system) and for you only (user).",
+        )
+        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("user", "Only for me")
+        dlg.add_response("system", "For all users")
+        dlg.set_close_response("cancel")
+        remember = Gtk.CheckButton(label="Remember my choice")
+        dlg.set_extra_child(remember)
+        dlg.connect("response", self._on_flatpak_scope_response, sel, remember)
+        dlg.present(self)
+
+    def _on_flatpak_scope_response(self, dlg, response, sel: list, remember):
+        if response not in ("system", "user"):
+            return
+        if remember.get_active():
+            set_setting("flatpak_install_scope", response)
+        self._do_apply(sel, flatpak_scope=response)
+
+    def _do_apply(self, sel: list, flatpak_scope: str = ""):
+        safe = self._drop_unsafe_packages(sel)
+        if sel and not safe:  # every package was rejected
+            return
+        sel = safe
+        install_scope = self._flatpak_install_scopes(sel, flatpak_scope)
+        if install_scope is None:  # asking where to install first
+            return
+        resolved_conflicts, _unresolved = self._classify_batch_conflicts(sel)
+        groups = group_selection(sel, {c for _incoming, c in resolved_conflicts})
+
+        # Privilege escalation differs by what's being installed
+        askpass_path = self._make_askpass_script() if groups.aur else None
+        self._askpass_dir = str(Path(askpass_path).parent) if askpass_path else None
+
+        cmds = build_commands(groups, sel, self.all_packages, install_scope)
+        if not cmds:
+            return
+        runner = build_runner(cmds, askpass_env_prefix(askpass_path, bool(groups.aur)))
+        self._show_apply_progress(progress_verb(groups), len(sel))
+        self._start_runner(runner, uses_aur=bool(groups.aur))
+
+    def _show_apply_progress(self, verb: str, count: int):
+        self.apply_btn.set_sensitive(False)
+        self.update_spinner.start()
+        self.update_close_btn.set_sensitive(False)
+        self.update_status_lbl.set_text(f"{verb} {count} package(s)…")
+        self.footer.set_text(f"{verb} {count} package(s)…")
+        self.update_revealer.set_reveal_child(True)
+
+    def _start_runner(self, runner: str, uses_aur: bool):
+        # AUR installs need to run with no controlling terminal at all
+        use_vte = _HAVE_VTE and not uses_aur
+        self._last_run_used_vte = use_vte
+        if self.vte_sc:
+            self.vte_sc.set_visible(use_vte)
+        self.textview_sc.set_visible(not use_vte)
+
+        if use_vte:
+            self.vte_term.reset(True, True)
+            self.vte_term.spawn_async(
+                Vte.PtyFlags.DEFAULT,
+                str(Path.home()),
+                ["/bin/bash", "-lc", runner],
+                None,  # inherit the current environment
+                GLib.SpawnFlags.DEFAULT,
+                None,
+                None,
+                -1,
+                None,
+                self._on_vte_spawned,
+            )
+        else:
+            self._run_update_pty_fallback(runner)
+
+    def _on_vte_spawned(self, terminal, pid, error):
+        if error:
+            self.update_status_lbl.set_text(f"Failed to start update: {error}")
+            self.update_spinner.stop()
+            self.update_close_btn.set_sensitive(True)
+            self.apply_btn.set_sensitive(True)
+            return
+        # Mirror the terminal's last line onto the always-visible status footer
+        self._vte_poll_id = GLib.timeout_add(400, self._poll_vte_status)
+
+    def _vte_text(self) -> str:
+        """Fix get_text()"""
+        term = self.vte_term
+        if hasattr(term, "get_text_format") and hasattr(Vte, "Format"):
+            return term.get_text_format(Vte.Format.TEXT) or ""
+        res = term.get_text()
+        return (res[0] if isinstance(res, tuple) else res) or ""
+
+    def _poll_vte_status(self):
+        try:
+            text = self._vte_text()
+            last = next((ln.strip() for ln in reversed(text.split("\n")) if ln.strip()), None)
+        except Exception:  # GLib timeout callback: stop polling on any failure
+            log.exception("reading the terminal text failed")
+            self._vte_poll_id = None
+            return False
+        if last and "assword" not in last:
+            snippet = last[:100]
+            self.update_status_lbl.set_text(snippet)
+            self.footer.set_text(snippet)
+        return True
+
+    def _on_update_child_exited(self, terminal, status):
+        poll_id = getattr(self, "_vte_poll_id", None)
+        if poll_id:
+            GLib.source_remove(poll_id)
+            self._vte_poll_id = None
+        self._update_finished(status)
+
+    def _run_update_pty_fallback(self, runner: str):
+        buf = self.update_textview.get_buffer()
+        buf.set_text("")
+        try:
+            proc = subprocess.Popen(
+                ["/bin/bash", "-lc", runner],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+                start_new_session=True,
+            )
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            self.update_status_lbl.set_text(f"Failed to start update: {e}")
+            self.update_spinner.stop()
+            self.update_close_btn.set_sensitive(True)
+            self.apply_btn.set_sensitive(True)
+            return
+        threading.Thread(target=self._read_update_output, args=(proc,), daemon=True).start()
+
+    def _read_update_output(self, proc):
+        try:
+            for line in proc.stdout:
+                GLib.idle_add(self._append_update_output, line)
+            proc.stdout.close()
+            status = proc.wait()
+        except Exception:  # thread boundary: the dialog must learn the update ended
+            log.exception("reading the update output failed")
+            status = -1
+        GLib.idle_add(self._update_finished, status)
+
+    def _append_update_output(self, line: str):
+        # Strip ANSI codes even without a pty
+        line = _ANSI_ESCAPE_RE.sub("", line).rstrip("\n")
+        if line.strip():
+            tb = self.update_textview.get_buffer()
+            tb.insert(tb.get_end_iter(), line + "\n")
+            self.update_textview.scroll_mark_onscreen(tb.get_insert())
+
+            # Surface the current line as the visible status
+            if "assword" not in line:
+                snippet = line.strip()[:100]
+                self.update_status_lbl.set_text(snippet)
+                self.footer.set_text(snippet)
+        return False
+
+    def _last_error_snippet(self) -> str:
+        """Pull the most useful line from the log for the failure toast."""
+        text = ""
+        if getattr(self, "_last_run_used_vte", False):
+            try:
+                text = self._vte_text()
+            except Exception:  # the log text only makes the toast more helpful
+                log.exception("reading the terminal text failed")
+                text = ""
+        else:
+            buf = self.update_textview.get_buffer()
+            text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
+        lines = [_ANSI_ESCAPE_RE.sub("", ln).strip() for ln in text.splitlines()]
+        lines = [ln for ln in lines if ln and "assword" not in ln]
+        for ln in reversed(lines):
+            if "error:" in ln.lower() or ln.lower().startswith("==> error"):
+                return ln
+        for ln in reversed(lines):
+            if ln != "[pakchan] Done.":
+                return ln
+        return ""
+
+    def _reveal_update_log(self, *_a):
+        self.update_revealer.set_reveal_child(True)
+        self.update_log_box.set_visible(True)
+        self.update_expand_btn.set_icon_name("pan-up-symbolic")
+        self.update_expand_btn.set_tooltip_text("Hide details")
+
+    def _update_finished(self, status: int):
+        self.update_spinner.stop()
+        self.update_close_btn.set_sensitive(True)
+        self.apply_btn.set_sensitive(True)
+        askpass_dir = getattr(self, "_askpass_dir", None)
+        if askpass_dir:
+            shutil.rmtree(askpass_dir, ignore_errors=True)
+            self._askpass_dir = None
+        ok = status == 0
+        msg = (
+            "Update finished — refreshing package list…"
+            if ok
+            else f"Update process exited with an error (code {status}) — "
+            f"refreshing package list anyway…"
+        )
+        self.update_status_lbl.set_text(msg)
+        self.footer.set_text(msg)
+        if not ok:
+            # A toast survives the status label getting overwritten
+            detail = self._last_error_snippet()
+            toast_msg = (
+                f"Action failed: {detail}" if detail else f"Action failed (exit code {status})"
+            )
+            self._show_toast(
+                toast_msg, timeout=0, button_label="View log", button_cb=self._reveal_update_log
+            )
+        # Re-read real package state instead of trusting stale UI flags
+        self._load_packages()
+        return False
