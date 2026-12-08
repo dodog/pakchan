@@ -1,0 +1,55 @@
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["notes"]
+
+[tool.ruff.format]
+quote-style = "double"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "UP",       # pyupgrade (Optional[X] -> X | None, ...)
+    "B",        # flake8-bugbear
+    "SIM",      # flake8-simplify
+    "C4",       # comprehensions
+    "PERF",     # perflint
+    "RUF",      # ruff-specific
+    "G",        # flake8-logging-format: no f-strings in log calls
+    "LOG",      # flake8-logging
+    "T20",      # flake8-print: use logging, not print()
+    "BLE",      # flake8-blind-except: no bare/broad except without a stated reason
+    "S110", "S112",  # try-except-pass / try-except-continue
+]
+ignore = [
+    "E501",     # line length: the formatter handles code; long strings/URLs are fine
+    "RUF001", "RUF002", "RUF003",  # intentional typographic characters (en dash, multiplication sign)
+    "SIM105",   # contextlib.suppress is not always clearer than try/except/pass
+    "SIM108",   # ternary operator is not always clearer
+    "PERF203",  # try/except in a loop: the few loops are tiny and read better this way
+]
+
+[tool.ruff.lint.per-file-ignores]
+# GSK_RENDERER must be set before gi is imported, so some imports follow code.
+"pakchan.py" = ["E402"]
+"tests/*" = ["E402", "B011", "T201", "BLE001"]
+
+# Type checking: `mypy` (reads this section). Lenient on purpose: untyped functions are not checked
+# yet, so the checker only judges what has been annotated, and gets stricter as annotations grow.
+[tool.mypy]
+python_version = "3.10"
+files = ["pakchan.py", "pakchan_core"]
+explicit_package_bases = true
+ignore_missing_imports = true        # PyGObject (gi) ships no type information
+disable_error_code = ["annotation-unchecked"]  # a note about untyped functions, not a finding
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+# The window is assembled from mixins that share state through `self`: each mixin alone cannot see
+# the attributes (footer, all_packages, _show_toast, ...) that the others define.
+module = "pakchan_core.ui.*"
+disable_error_code = ["attr-defined", "has-type"]
