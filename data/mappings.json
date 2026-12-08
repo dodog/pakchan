@@ -91,6 +91,7 @@
     "fastfetch": "fastfetch-cli/fastfetch",
     "ffmpeg": "FFmpeg/FFmpeg",
     "flameshot": "flameshot-org/flameshot",
+    "fmt": "fmtlib/fmt",
     "gdal": "OSGeo/gdal",
     "gdm-settings": "gdm-settings/gdm-settings",
     "git": "git/git",
