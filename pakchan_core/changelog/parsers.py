@@ -135,7 +135,8 @@ def scrape_text_file(body: str) -> dict | None:
         r"[v=\[\-#*_\s]*"
         r"([\d]+\.[\d]+(?:\.[\d]+)?(?:\s*[\w]+)?)"  # version number
         r"\s*[=\]\-_]*"
-        r"(?:\s*[\(\[]?([\d]{4}[-./][\d]{2}[-./][\d]{2})[\)\]]?)?"  # optional date
+        r"(?:\s*,?\s*[\(\[]?([\d]{4}[-./][\d]{2}[-./][\d]{2})[\)\]]?)?"  # optional date, may follow a comma
+        r"(?:\s*\([^)]{0,40}\))?"  # optional note: "(stable version)"
         r"\s*$",
         re.IGNORECASE,
     )
