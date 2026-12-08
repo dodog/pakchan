@@ -1,3 +1,4 @@
 web/ export-ignore
 data/ export-ignore
 .github/ export-ignore
+tests/ export-ignore
