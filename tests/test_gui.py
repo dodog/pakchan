@@ -665,6 +665,338 @@ def run_checks(app):
     del window._find_installable_flatpak_matches, window._find_installable_aur_matches
     window.current_filter = "installed"
 
+    # ---- Explicit and Orphans pages, and changing the install reason
+    window.all_packages = [
+        P(name="app", version="1", new_version="", description="", repo="pacman"),
+        P(
+            name="lib-used",
+            version="1",
+            new_version="",
+            description="",
+            repo="pacman",
+            is_dep=True,
+            required_by=["app"],
+        ),
+        P(
+            name="lib-old",
+            version="1",
+            new_version="",
+            description="",
+            repo="pacman",
+            is_dep=True,
+        ),
+        P(
+            name="lib-old2",
+            version="1",
+            new_version="",
+            description="",
+            repo="aur",
+            is_dep=True,
+        ),
+        P(name="flat", version="1", new_version="", description="", repo="flatpak"),
+    ]
+    window.search.set_text("")
+    window._on_filter(None, "explicit")
+    check(
+        "Explicit page: only pacman and AUR packages that were not installed as dependencies",
+        found() == ["app"],
+    )
+    window._on_filter(None, "orphans")
+    check(
+        "Orphans page: the dependencies nothing needs, with a Select all box",
+        found() == ["lib-old", "lib-old2"] and window.sel_all.get_visible(),
+    )
+    window.sel_all.set_active(True)
+    check(
+        "Orphans page: Select all ticks them for uninstall and the button says so",
+        all(p.checked and p.marked_remove for p in window.filtered)
+        and window.apply_btn.get_label() == "Uninstall (2)",
+    )
+    window.sel_all.set_active(False)
+    check(
+        "Orphans page: unticking Select all clears them again",
+        not any(p.checked or p.marked_remove for p in window.all_packages),
+    )
+    window._on_filter(None, "installed")
+    window.search.set_text("old")
+    window._on_filter(None, "orphans")  # picked while a search is active: no source is searched
+    check(
+        "search + Orphans: only the orphans that match",
+        window.search.get_text() == "old" and found() == ["lib-old", "lib-old2"],
+    )
+    window.search.set_text("old2")
+    window._do_search()
+    check("search + Orphans: the search can be narrowed", found() == ["lib-old2"])
+    window.search.set_text("")
+    pump(0.3)
+
+    started = []
+    window._start_runner = lambda runner, uses_aur: started.append(runner)
+    dep = window.all_packages[2]
+    window._on_filter(None, "orphans")
+    window._set_install_reason(dep, False)
+    check(
+        "install reason: the command is pacman -D --asexplicit for that package",
+        len(started) == 1
+        and "pacman -D --asexplicit lib-old" in started[0]
+        and window._reason_change == (dep, False),
+    )
+    window._update_finished(1)  # as if the password prompt was cancelled
+    check(
+        "install reason: a failed change leaves the package as it was",
+        dep.is_dep and window._reason_change is None and "lib-old" in found(),
+    )
+    window.selected_pkg = dep
+    dep.checked = dep.marked_remove = True  # queued for uninstall earlier, e.g. by Select all
+    window._set_install_reason(dep, False)
+    window._update_finished(0)
+    check(
+        "install reason: after a good change the package is explicit and leaves Orphans",
+        not dep.is_dep and dep.is_explicit and "lib-old" not in found(),
+    )
+    check(
+        "install reason: it is no longer queued for uninstall, nothing is left selected",
+        not dep.checked
+        and not dep.marked_remove
+        and window.apply_btn.get_label() == "Update (0)"
+        and not window.apply_btn.get_sensitive(),
+    )
+    check(
+        "install reason: a selected package that left the list is deselected, the panel is cleared",
+        window.selected_pkg is None and "Select a package" in window.d_name.get_label(),
+    )
+    window.selected_pkg = dep
+    window.current_tab = "info"
+    window._render_detail()
+    check(
+        "Info tab: shows the install reason and a button for the other one",
+        "Explicitly installed" in labels() and len(buttons("Mark as a dependency")) == 1,
+    )
+    window._set_install_reason(dep, True)
+    window._update_finished(0)
+    window._render_detail()
+    check(
+        "install reason: marked as a dependency again -> an orphan, with the matching button",
+        dep.is_dep
+        and dep.is_orphan
+        and "lib-old" in found()
+        and "Installed as a dependency" in labels()
+        and len(buttons("Mark as explicitly installed")) == 1,
+    )
+    check(
+        "Info tab: Required by says none for it, and names the package that needs another one",
+        "Required by" in labels() and "none" in labels(),
+    )
+    many = [f"pkg{i:02d}" for i in range(25)]
+    dep.required_by = ["a", "b", "c"]
+    window._render_detail()
+    check(
+        "Info tab: a short Required by list is shown in full, with nothing to unfold",
+        "a, b, c" in labels()
+        and not [w for w in walk(window.d_box) if isinstance(w, Gtk.Expander)],
+    )
+    dep.required_by = many
+    window._render_detail()
+    expanders = [w for w in walk(window.d_box) if isinstance(w, Gtk.Expander)]
+    check(
+        "Info tab: a long Required by list starts folded and says how many packages it holds",
+        len(expanders) == 1
+        and not expanders[0].get_expanded()
+        and expanders[0].get_label_widget().get_label().startswith("25 packages: pkg00, pkg01"),
+    )
+    expanders[0].set_expanded(True)
+    pump(0.1)
+    check(
+        "Info tab: opening it shows every name, none cut off",
+        expanders[0].get_child().get_label() == ", ".join(many)
+        and expanders[0].get_label_widget().get_label() == "25 packages",
+    )
+    dep.required_by = []
+    window._render_detail()
+    count = len(started)
+    window.update_spinner.start()
+    window._set_install_reason(dep, False)
+    check(
+        "install reason: nothing starts while another action is running",
+        len(started) == count and window._reason_change is None,
+    )
+    window.update_spinner.stop()
+    del window._start_runner
+    window.current_tab = "changelog"
+    window.current_filter = "installed"
+
+    # ---- install from a package file, refresh the databases
+    ran = []
+    window._start_runner = lambda runner, uses_aur: ran.append(runner)
+    toasts = []
+    window._show_toast = lambda title, **kw: toasts.append(title)
+    window._install_file("/tmp/my pkg/foo-1-1-x86_64.pkg.tar.zst")
+    check(
+        "install file: pacman -U with the quoted path runs in the panel",
+        len(ran) == 1
+        and "pacman -U --noconfirm -- '/tmp/my pkg/foo-1-1-x86_64.pkg.tar.zst'" in ran[0]
+        and window.update_spinner.get_spinning()
+        and "Installing foo-1-1-x86_64.pkg.tar.zst" in window.update_status_lbl.get_text(),
+    )
+    window.update_spinner.stop()
+    window._install_file("/tmp/notes.txt")
+    window._install_file("/tmp/foo-1-1-x86_64.pkg.tar.zst", "cancel")
+    check(
+        "install file: Cancel, or a file that is not a package, runs nothing",
+        len(ran) == 1 and toasts == ["That file name cannot be used."],
+    )
+    toasts.clear()
+    window._offer_file_install("/tmp/notes.txt")
+    check(
+        "install file: a file that is not a package file is refused before pacman is asked",
+        toasts == ["That is not a package file (*.pkg.tar.*)."] and not window._file_check_busy,
+    )
+    toasts.clear()
+
+    class Dropped:
+        def __init__(self, path):
+            self.path = path
+
+        def get_path(self):
+            return self.path
+
+    check(
+        "drop: a file that is not a package file is refused with a message",
+        window._on_file_drop(None, Dropped("/tmp/photo.png"), 0, 0) is False and len(toasts) == 1,
+    )
+    window.update_spinner.start()
+    toasts.clear()
+    window._offer_file_install("/tmp/foo-1-1-x86_64.pkg.tar.zst")
+    check(
+        "install file: nothing starts while another action runs",
+        toasts == ["Another action is still running."] and not window._file_check_busy,
+    )
+    window.update_spinner.stop()
+
+    real_aur_refresh = pk.refresh_aur_meta_now
+    aur_calls = []
+    pk.refresh_aur_meta_now = lambda force=False: aur_calls.append(force) or True
+    pk.set_setting("source_aur", True)
+    loads = []
+    window._load_packages = lambda: loads.append(1)
+    window._announce_refresh = False
+    window._do_refresh_databases()
+    check(
+        "refresh: pacman -Sy runs in the panel and the follow-up is armed",
+        len(ran) == 2
+        and "pacman -Sy" in ran[1]
+        and window._run_done is not None
+        and window.update_spinner.get_spinning(),
+    )
+    window._update_finished(0)
+    pump(0.5)
+    check(
+        "refresh: the AUR list is fetched again (forced), then the packages are read again",
+        aur_calls == [True]
+        and loads == [1]
+        and window._announce_refresh
+        and not window.update_spinner.get_spinning()
+        and window._run_done is None,
+    )
+    window._announce_refresh = False
+    window._do_refresh_databases()
+    window._update_finished(1)
+    pump(0.3)
+    check(
+        "refresh: a failed pacman -Sy reads nothing again and fetches no AUR list",
+        loads == [1] and aur_calls == [True] and not window._announce_refresh,
+    )
+    pk.refresh_aur_meta_now = lambda force=False: aur_calls.append(force) and False
+    toasts.clear()
+    window._do_refresh_databases()
+    window._update_finished(0)
+    pump(0.5)
+    check(
+        "refresh: when the AUR list cannot be downloaded, it says so and still reads the packages",
+        aur_calls == [True, True]
+        and loads == [1, 1]
+        and window._announce_refresh
+        and toasts == ["Could not download the AUR list. Check your connection."],
+    )
+    window._announce_refresh = False
+    pk.set_setting("source_aur", False)
+    window._do_refresh_databases()
+    window._update_finished(0)
+    pump(0.3)
+    check(
+        "refresh: with the AUR turned off only the repositories are refreshed",
+        aur_calls == [True, True] and loads == [1, 1, 1] and window._announce_refresh,
+    )
+    pk.set_setting("source_aur", True)
+    pk.refresh_aur_meta_now = real_aur_refresh
+    window._announce_refresh = False  # the refresh above left its message pending
+
+    toasts.clear()
+    window.all_packages = [P(name="u", version="1", new_version="2", description="", repo="pacman")]
+    window._announce_refresh_result()  # nothing announced unless a refresh asked for it
+    check("refresh: no message when no refresh was made", toasts == [])
+    window._announce_refresh = True
+    window._announce_refresh_result()
+    check(
+        "refresh: the message names the waiting updates, once",
+        toasts == ["Databases refreshed \u2014 1 update waiting."] and not window._announce_refresh,
+    )
+    window.all_packages = []
+    window._announce_refresh = True
+    window._announce_refresh_result()
+    check(
+        "refresh: and says so when nothing is waiting",
+        toasts[-1] == "Databases refreshed \u2014 nothing to update.",
+    )
+    # ---- a failed installation while updates are waiting is explained
+    explained = []
+    window._explain_pending_failure = lambda detail: explained.append(detail)
+    pending = [True]
+    window._local_db_has_pending = lambda: pending[0]
+    new_pkg = P(
+        name="foo", version="", new_version="1", description="", repo="pacman", installed=False
+    )
+    old_pkg = P(name="bar", version="1", new_version="2", description="", repo="pacman")
+    window.all_packages = [old_pkg]
+    toasts.clear()
+    window._do_apply([new_pkg])
+    check(
+        "failure hint: installing a new pacman or AUR package arms it",
+        window._failure_hint_possible,
+    )
+    window._do_apply([old_pkg])
+    check(
+        "failure hint: updating an installed package does not",
+        not window._failure_hint_possible,
+    )
+    window._do_apply([new_pkg])
+    window._update_finished(1)
+    check(
+        "failure hint: a failed new install with updates waiting is explained, not just toasted",
+        len(explained) == 1 and toasts == [],
+    )
+    pending[0] = False
+    window._do_apply([new_pkg])
+    window._update_finished(1)
+    check(
+        "failure hint: without waiting updates the plain failure message stays",
+        len(explained) == 1 and len(toasts) == 1 and toasts[0].startswith("Action failed"),
+    )
+    pending[0] = True
+    toasts.clear()
+    window._do_apply([old_pkg])
+    window._update_finished(1)
+    check(
+        "failure hint: a failed update is not explained this way",
+        len(explained) == 1 and len(toasts) == 1,
+    )
+    window._do_apply([new_pkg])
+    window._update_finished(0)
+    check("failure hint: nothing is explained when the install worked", len(explained) == 1)
+    del window._explain_pending_failure, window._local_db_has_pending
+
+    del window._start_runner, window._show_toast, window._load_packages
+
     # ---- changelog panel: refresh button and request-limit hint
     def show(changelog):
         package = P(name="x", version="1", new_version="", description="", repo="aur")
