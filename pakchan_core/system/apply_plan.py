@@ -8,6 +8,7 @@ import shlex
 from dataclasses import dataclass, field
 
 from ..util import aur_helper, cmd_exists, is_safe_ident
+from .flatpak_file import flatpak_file_kind
 from .flatpak_remotes import SCOPES
 from .local_file import is_pkg_file
 from .updates import pacman_apply_command
@@ -172,6 +173,31 @@ def file_install_command(path: str) -> str | None:
     if not path.startswith("/") or not is_pkg_file(path):
         return None
     return f"{_root_cmd()} pacman -U --noconfirm -- {shlex.quote(path)}"
+
+
+def flatpak_file_command(path: str, kind: str, scope: str) -> str | None:
+    """Install a .flatpakref (kind "ref") or a .flatpak bundle (kind "bundle") for "system" or
+    "user". None unless the path is absolute, really is that kind of file, and the scope is
+    known. Flatpak asks for authorization itself, so there is no pkexec here."""
+    if (
+        not path.startswith("/")
+        or scope not in SCOPES
+        or kind not in ("ref", "bundle")
+        or flatpak_file_kind(path) != kind
+    ):
+        return None
+    option = "--from" if kind == "ref" else "--bundle"
+    return f"flatpak install -y --{scope} {option} {shlex.quote(path)}"
+
+
+def provider_command(names: list) -> str | None:
+    """Install the providers the user picked, as dependencies, before the packages that need
+    them: pacman then finds the dependency met and has nothing to ask. None if there are none
+    or a name must not reach a shell."""
+    if not names or not all(is_safe_ident(n) for n in names):
+        return None
+    quoted = " ".join(shlex.quote(n) for n in names)
+    return f"{_root_cmd()} pacman -S --asdeps --noconfirm {quoted}"
 
 
 def refresh_command() -> str:

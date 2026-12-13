@@ -33,6 +33,19 @@ def flatpak_remote_scopes() -> dict[str, set[str]]:
     return parse_flatpak_remotes(out) if rc == 0 else {}
 
 
+def parse_remote_urls(out: str) -> set[str]:
+    """`flatpak remotes --columns=url` -> the addresses, without a trailing slash."""
+    return {ln.strip().rstrip("/") for ln in out.splitlines() if ln.strip()}
+
+
+def flatpak_remote_urls() -> set[str]:
+    """The addresses of the remotes that are set up; empty when Flatpak cannot be asked."""
+    if not cmd_exists("flatpak"):
+        return set()
+    out, _, rc = run(["flatpak", "remotes", "--columns=url"], timeout=8)
+    return parse_remote_urls(out) if rc == 0 else set()
+
+
 def resolve_install_scopes(
     remotes: list[str], known: dict[str, set[str]], preference: str
 ) -> tuple[dict[str, str], list[str]]:
