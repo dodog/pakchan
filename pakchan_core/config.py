@@ -26,15 +26,21 @@ _THEMES = ("system", "light", "dark")
 PAGES = (
     ("all", "All", "view-app-grid-symbolic"),
     ("installed", "Installed", "computer-symbolic"),
+    ("updates", "Updates", "software-update-available-symbolic"),
     ("pacman", "Pacman", "system-software-update-symbolic"),
     ("aur", "AUR", "applications-development-symbolic"),
     ("flatpak", "Flatpak", "application-x-executable-symbolic"),
     ("snap", "Snap", "package-x-generic-symbolic"),
-    ("updates", "Updates", "software-update-available-symbolic"),
     ("explicit", "Explicit", "starred-symbolic"),  # installed on purpose, not as a dependency
     ("orphans", "Orphans", "user-trash-symbolic"),  # dependencies nothing needs any more
 )
 _START_PAGES = tuple(key for key, _label, _icon in PAGES)
+
+PAGE_GROUPS = (
+    ("BROWSE", ("all", "installed", "updates")),
+    ("INSTALLED FROM", ("pacman", "aur", "flatpak", "snap")),
+    ("INSTALLED AS", ("explicit", "orphans")),  # why a package is on the system
+)
 # The icon of each package source (beside its badge, and in place of an app icon)
 SOURCE_ICONS = {
     key: icon for key, _label, icon in PAGES if key in ("pacman", "aur", "flatpak", "snap")
