@@ -1,6 +1,7 @@
 """Menu actions: install a package file, refresh the package databases."""
 
 import logging
+import os
 import shutil
 import threading
 from pathlib import Path
@@ -8,8 +9,15 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..config import get_setting
-from ..system.apply_plan import build_runner, file_install_command, refresh_command
+from ..system.apply_plan import (
+    build_runner,
+    file_install_command,
+    flatpak_file_command,
+    refresh_command,
+)
 from ..system.aur import refresh_aur_meta_now
+from ..system.flatpak_file import describe_flatpak_file, flatpak_file_kind, read_flatpakref
+from ..system.flatpak_remotes import SCOPES, flatpak_remote_urls
 from ..system.local_file import (
     compare_versions,
     describe_file_install,
@@ -19,6 +27,7 @@ from ..system.local_file import (
 )
 from ..system.pkgbuild import bullet_list
 from ..system.updates import pacman_file_preview
+from ..util import cmd_exists
 
 log = logging.getLogger("pakchan.actions")
 
@@ -67,9 +76,9 @@ class SystemActionsMixin:
         if self._is_busy():
             return
         flt = Gtk.FileFilter()
-        flt.set_name("Package files (*.pkg.tar.*)")
-        flt.add_pattern("*.pkg.tar")
-        flt.add_pattern("*.pkg.tar.*")
+        flt.set_name("Package and Flatpak files")
+        for pattern in ("*.pkg.tar", "*.pkg.tar.*", "*.flatpak", "*.flatpakref"):
+            flt.add_pattern(pattern)
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(flt)
         dlg = Gtk.FileDialog()
@@ -90,8 +99,11 @@ class SystemActionsMixin:
     def _on_file_drop(self, _target, value, _x, _y) -> bool:
         """A file dropped on the window."""
         path = value.get_path() if value is not None else None
-        if not path or not is_pkg_file(path):
-            self._show_toast("Only package files (*.pkg.tar.*) can be installed this way.")
+        if not path or not (is_pkg_file(path) or flatpak_file_kind(path)):
+            self._show_toast(
+                "Only package files (*.pkg.tar.*) and Flatpak files "
+                "(*.flatpak, *.flatpakref) can be installed this way."
+            )
             return False
         self._offer_file_install(path)
         return True
@@ -104,8 +116,12 @@ class SystemActionsMixin:
 
     def _offer_file_install(self, path: str):
         """Copy the file, read it and what installing it would do, then ask."""
+        kind = flatpak_file_kind(path)
+        if kind:
+            self._offer_flatpak_file(path, kind)
+            return
         if not is_pkg_file(path):
-            self._show_toast("That is not a package file (*.pkg.tar.*).")
+            self._show_toast("That is not a package file or a Flatpak file.")
             return
         if file_install_command(path) is None:
             self._show_toast("That file name cannot be used.")
@@ -190,6 +206,92 @@ class SystemActionsMixin:
             return
         self._show_apply_progress("Installing", 1, text=f"Installing {Path(path).name}…")
         self._failure_hint_possible = True  # a file can need newer packages than the system has
+        # The folder is removed when the command ends, and the usual reload follows
+        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+
+    # ── Install a Flatpak file (.flatpakref or .flatpak bundle) ──────────────
+
+    def _offer_flatpak_file(self, path: str, kind: str):
+        """Copy the file, read it if it can be read, then ask whether (and where) to install."""
+        if not cmd_exists("flatpak"):
+            self._show_toast("Flatpak is not installed.")
+            return
+        if self._is_busy():
+            return
+        self._file_check_busy = True
+        self.footer.set_text("Reading the file…")
+        threading.Thread(target=self._bg_flatpak_file_check, args=(path, kind), daemon=True).start()
+
+    def _bg_flatpak_file_check(self, path: str, kind: str):
+        copy, folder, info, error, known = None, None, None, "", False
+        try:
+            # Copied for the same reason as a package file: a network folder may not be
+            # reachable by every process, and what is shown is what gets installed
+            copy, folder = stage_package_file(path)
+            if kind == "ref":
+                info, error = read_flatpakref(copy)
+                if info and info["url"]:
+                    known = info["url"].rstrip("/") in flatpak_remote_urls()
+            else:
+                info = {"size": os.path.getsize(copy)}
+        except OSError as e:
+            error = f"The file could not be copied: {e.strerror or e}"
+        except Exception:
+            log.exception("reading %s crashed", path)
+            info, error = None, "Reading the file failed unexpectedly."
+        GLib.idle_add(self._flatpak_file_checked, path, copy, folder, kind, info, error, known)
+
+    def _flatpak_file_checked(self, path, copy, folder, kind, info, error, known):
+        self._file_check_busy = False
+        self._update_footer()
+        name = Path(path).name
+        if info is None:
+            if folder:
+                shutil.rmtree(folder, ignore_errors=True)
+            self._alert("This file cannot be read", f"{name}\n\n{error}")
+            return False
+        self._file_tmp_dir = folder
+        preference = get_setting("flatpak_install_scope")
+        body = f"File: {name}\n\n" + describe_flatpak_file(kind, info, known)
+        dlg = Adw.AlertDialog(heading="Install this Flatpak file?")
+        dlg.add_response("cancel", "Cancel")
+        if preference in SCOPES:
+            where = "for all users (system)" if preference == "system" else "for you only (user)"
+            body += f"\n\nIt is installed {where}."
+            dlg.add_response("install", "Install")
+            dlg.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
+        else:
+            body += "\n\nWhere should it be installed?"
+            dlg.add_response("user", "Only for me")
+            dlg.add_response("system", "For all users")
+            dlg.set_response_appearance("user", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_body(body)
+        dlg.set_default_response("cancel")  # a file from outside: never one Enter away
+        dlg.set_close_response("cancel")
+        dlg.connect(
+            "response",
+            lambda _d, response: self._on_flatpak_file_response(response, copy, kind, preference),
+        )
+        dlg.present(self)
+        return False
+
+    def _on_flatpak_file_response(self, response: str, copy: str, kind: str, preference: str):
+        if response not in ("install", "user", "system"):  # Cancel, or the dialog was closed
+            self._drop_file_tmp()
+            return
+        self._install_flatpak_file(copy, kind, response if response in SCOPES else preference)
+
+    def _install_flatpak_file(self, copy: str, kind: str, scope: str):
+        """Install the private copy of a Flatpak file for "system" or "user"."""
+        cmd = flatpak_file_command(copy, kind, scope)
+        if cmd is None:
+            self._drop_file_tmp()
+            self._show_toast("That file cannot be installed.")
+            return
+        if self.update_spinner.get_spinning():
+            self._show_toast("Another action is still running.")
+            return
+        self._show_apply_progress("Installing", 1, text=f"Installing {Path(copy).name}…")
         # The folder is removed when the command ends, and the usual reload follows
         self._start_runner(build_runner([cmd], ""), uses_aur=False)
 

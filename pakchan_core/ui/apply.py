@@ -22,12 +22,14 @@ from ..system.apply_plan import (
     build_runner,
     group_selection,
     progress_verb,
+    provider_command,
     reason_command,
     unsafe_packages,
 )
 from ..system.aur import aur_info
 from ..system.flatpak_remotes import flatpak_remote_scopes, resolve_install_scopes
 from ..system.pkgbuild import aur_pkgbuild_review, bullet_list, local_build_date, review_lines
+from ..system.providers import provider_choices, provider_index, satisfied_names
 from ..system.updates import pacman_install_preview, pacman_removal_preview, pacman_selection
 from ..util import aur_helper
 from .common import classify_selection
@@ -153,12 +155,20 @@ class ApplyMixin:
 
     # (package, as_dep) while an install-reason change is running, else None
     _reason_change: tuple | None = None
-
+    # Called with the exit status when the running command ends, instead of the usual
+    # "reload the package list" (see _update_finished). None for an ordinary apply.
     _run_done = None
-
+    # The private copy of a package file being installed; removed when the command ends
     _file_tmp_dir: str | None = None
-
+    # The running command installs a new package: if it fails while updates are waiting, the
+    # window explains the likely cause (a partial upgrade) instead of just the last error line
     _failure_hint_possible = False
+    # The providers the user picked in the confirm dialog (not pacman's own choice): installed
+    # first, as dependencies. Cleared when an action starts or the dialog is cancelled.
+    _provider_extras: tuple = ()
+    # (the sync data it was built from, provider_index of it): rebuilt when the data is replaced
+    _provider_index: tuple | None = None
+    _MAX_PROVIDER_ROWS = 5
 
     def _set_install_reason(self, pkg: Package, as_dep: bool):
         """Mark an installed pacman/AUR package as a dependency or as explicitly installed."""
@@ -398,7 +408,12 @@ class ApplyMixin:
             dlg.add_response("ok", "OK")
             dlg.present(self)
             return False
-        self._show_confirm(sel, extra, self._needed_lines(sel, items))
+        choices = self._provider_choices_for(sel, items)
+        needed = self._needed_lines(sel, items)
+        if choices:
+            self._show_confirm(sel, extra, needed, choices)
+        else:
+            self._show_confirm(sel, extra, needed)
         return False
 
     def _needed_lines(self, sel: list, items: list | None) -> list:
@@ -427,7 +442,82 @@ class ApplyMixin:
             lines.append(text)
         return lines
 
-    def _show_confirm(self, sel: list, extra: list | None, needed: list | None = None):
+    def _provider_choices_for(self, sel: list, items: list | None) -> list:
+        """The dependencies pacman would have to choose a provider for, from the dry run: only
+        when there is one, because it tells which provider pacman takes by default."""
+        if not items:
+            return []
+        cached = self._provider_index
+        if cached is None or cached[0] is not self.pacman_sync_full:
+            cached = (self.pacman_sync_full, provider_index(self.pacman_sync_full))
+            self._provider_index = cached
+        satisfied = satisfied_names(
+            [(p.name, p.provides) for p in self.all_packages if p.is_pacman_family]
+        )
+        return provider_choices(
+            self._pacman_preview_names(sel), self.pacman_sync_full, satisfied, cached[1], items
+        )
+
+    def _provider_label(self, name: str) -> str:
+        desc = self.pacman_sync_full.get(name, {}).get("desc", "")
+        return f"{name} — {desc[:60]}" if desc else name
+
+    def _provider_rows(self, choices: list) -> tuple:
+        """The part of the confirm dialog where a provider can be picked: (widget, rows), rows
+        being [(choice, drop-down)]. Each starts on pacman's own choice, so leaving them alone
+        changes nothing. Only the first few questions are shown; the rest keep pacman's choice."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(6)
+        hint = Gtk.Label(
+            label="A dependency can be met by several packages. Pacman's own choice is "
+            "selected; pick another one if you prefer it."
+        )
+        hint.set_wrap(True)
+        hint.set_xalign(0)
+        hint.add_css_class("dim-label")
+        box.append(hint)
+        rows = []
+        for choice in choices[: self._MAX_PROVIDER_ROWS]:
+            title = Gtk.Label()
+            title.set_xalign(0)
+            title.set_margin_top(4)
+            title.set_markup(
+                f"<b>{GLib.markup_escape_text(choice['dep'])}</b>  "
+                f"<small>needed by {GLib.markup_escape_text(choice['needed_by'])}</small>"
+            )
+            drop = Gtk.DropDown.new_from_strings(
+                [self._provider_label(n) for n in choice["providers"]]
+            )
+            drop.set_selected(0)  # the providers are listed with pacman's own choice first
+            box.append(title)
+            box.append(drop)
+            rows.append((choice, drop))
+        hidden = len(choices) - len(rows)
+        if hidden > 0:
+            more = Gtk.Label(label=f"…and {hidden} more, which use pacman's choice.")
+            more.set_xalign(0)
+            more.add_css_class("dim-label")
+            box.append(more)
+        return box, rows
+
+    def _chosen_providers(self, rows) -> tuple:
+        """The providers picked that differ from pacman's own choice."""
+        extras: list[str] = []
+        for choice, drop in rows:
+            index = drop.get_selected()
+            if 0 <= index < len(choice["providers"]):
+                pick = choice["providers"][index]
+                if pick != choice["default"] and pick not in extras:
+                    extras.append(pick)
+        return tuple(extras)
+
+    def _show_confirm(
+        self,
+        sel: list,
+        extra: list | None,
+        needed: list | None = None,
+        choices: list | None = None,
+    ):
         installs, removals, _updates = classify_selection(sel)
         all_installs = len(installs) == len(sel)
         any_installs = bool(installs)
@@ -487,12 +577,19 @@ class ApplyMixin:
         dlg.set_response_appearance("apply", appearance)
         dlg.set_default_response("apply")
         dlg.set_close_response("cancel")
-        dlg.connect("response", self._on_apply_dialog_response, sel)
+        rows: list = []
+        if choices:
+            widget, rows = self._provider_rows(choices)
+            dlg.set_extra_child(widget)
+        dlg.connect("response", self._on_apply_dialog_response, sel, rows)
         dlg.present(self)
 
-    def _on_apply_dialog_response(self, dlg, response, sel: list):
+    def _on_apply_dialog_response(self, dlg, response, sel: list, rows=()):
         if response == "apply":
+            self._provider_extras = self._chosen_providers(rows)
             self._review_then_apply(sel)
+        else:
+            self._provider_extras = ()
 
     def _review_then_apply(self, sel: list):
         """AUR updates: first look at what changed in their PKGBUILDs"""
@@ -712,6 +809,9 @@ class ApplyMixin:
         cmds = build_commands(groups, sel, self.all_packages, install_scope)
         if not cmds:
             return
+        extra_cmd = provider_command(list(self._provider_extras))
+        if extra_cmd:  # the providers picked go in first, so pacman has nothing to ask later
+            cmds.insert(0, extra_cmd)
         runner = build_runner(cmds, askpass_env_prefix(askpass_path, bool(groups.aur)))
         self._show_apply_progress(progress_verb(groups), len(sel))
         self._failure_hint_possible = any(
@@ -723,6 +823,7 @@ class ApplyMixin:
         self._reason_change = None  # a new action starts: nothing is left over from an old one
         self._run_done = None
         self._failure_hint_possible = False
+        self._provider_extras = ()  # the action takes them from here on; nothing is left over
         self.apply_btn.set_sensitive(False)
         self.update_spinner.start()
         self.update_close_btn.set_sensitive(False)
