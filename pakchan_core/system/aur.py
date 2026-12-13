@@ -256,8 +256,9 @@ def _build_aur_index_in_child(gz_path) -> int:
         return 0
 
 
-def _refresh_aur_meta_now():
-    """Make sure the AUR lookup database exists and is at most a day old."""
+def _refresh_aur_meta_now(force: bool = False):
+    """Make sure the AUR lookup database exists and is at most a day old (force: download again
+    even when it is newer than that)."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     if AUR_META_CACHE.exists() and not aur_index_ok():
         # First start after an upgrade (or the index was deleted): build from the cached
@@ -265,7 +266,8 @@ def _refresh_aur_meta_now():
         n = _build_aur_index_in_child(AUR_META_CACHE)
         log.info("built the index from the cached dump: %s packages", n)
     if (
-        AUR_META_CACHE.exists()
+        not force
+        and AUR_META_CACHE.exists()
         and aur_index_ok()
         and time.time() - AUR_META_CACHE.stat().st_mtime <= AUR_META_MAX_AGE_S
     ):
@@ -305,6 +307,22 @@ def _refresh_aur_meta_now():
                 new_gz.unlink()
         except OSError:
             pass
+
+
+def refresh_aur_meta_now(force: bool = False) -> bool:
+    """Download the AUR metadata and rebuild the index, and wait for it (call from a thread).
+    True when a new list was downloaded and indexed, False when the old one is still in use
+    (no connection, the download failed, or force was off and the list is fresh)."""
+
+    def stamp() -> float:
+        try:
+            return AUR_META_CACHE.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    before = stamp()
+    _refresh_aur_meta_now(force)
+    return stamp() > before
 
 
 def _refresh_aur_meta_thread():

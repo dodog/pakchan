@@ -202,17 +202,12 @@ def pacman_apply_command(root_cmd: str, sel: list, all_packages: list) -> str | 
     return f"{root_cmd} pacman -S --noconfirm {' '.join(shlex.quote(p.name) for p in chosen)}"
 
 
-def pacman_install_preview(names: list) -> tuple:
-    """What `pacman -S names` would install or upgrade, without doing it. It reads the same sync
-    databases as the real command, so it names the dependencies pacman pulls in and their versions.
+def _transaction_preview(cmd: list) -> tuple:
+    """Run a `pacman ... --print --print-format '%n %v'` dry run.
 
-    Returns (items, problem): items is [(name, version), ...] for the whole transaction (the named
-    packages too); problem lists why pacman refuses (for example an update that breaks another
-    package's requirement); (None, None) when the preview could not run."""
+    Returns (items, problem) as pacman_install_preview describes them."""
     env = dict(os.environ, LC_ALL="C")
-    out, err, rc = run_group(
-        ["pacman", "-S", "--print", "--print-format", "%n %v", "--", *names], timeout=20, env=env
-    )
+    out, err, rc = run_group(cmd, timeout=20, env=env)
     if rc == 0:
         items = [(p[0], p[1]) for p in (ln.split() for ln in out.splitlines()) if len(p) == 2]
         return list(dict.fromkeys(items)), None
@@ -222,6 +217,24 @@ def pacman_install_preview(names: list) -> tuple:
         return None, _transaction_problems(text) or ["pacman cannot resolve the dependencies"]
     install_log.warning("could not run (exit %s): %s", rc, err[-200:])
     return None, None
+
+
+def pacman_install_preview(names: list) -> tuple:
+    """What `pacman -S names` would install or upgrade, without doing it. It reads the same sync
+    databases as the real command, so it names the dependencies pacman pulls in and their versions.
+
+    Returns (items, problem): items is [(name, version), ...] for the whole transaction (the named
+    packages too); problem lists why pacman refuses (for example an update that breaks another
+    package's requirement); (None, None) when the preview could not run."""
+    return _transaction_preview(
+        ["pacman", "-S", "--print", "--print-format", "%n %v", "--", *names]
+    )
+
+
+def pacman_file_preview(path: str) -> tuple:
+    """The same for `pacman -U path`: the file's own package and the repository packages it
+    needs, or why pacman refuses it. (None, None) when the preview could not run."""
+    return _transaction_preview(["pacman", "-U", "--print", "--print-format", "%n %v", "--", path])
 
 
 def pacman_removal_preview(names: list) -> tuple:

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from ..util import aur_helper, cmd_exists, is_safe_ident
 from .flatpak_remotes import SCOPES
+from .local_file import is_pkg_file
 from .updates import pacman_apply_command
 
 
@@ -160,6 +161,22 @@ def reason_command(name: str, as_dep: bool) -> str | None:
     root = "pkexec" if cmd_exists("pkexec") else "sudo -A"
     flag = "--asdeps" if as_dep else "--asexplicit"
     return f"{root} pacman -D {flag} {shlex.quote(name)}"
+
+
+def _root_cmd() -> str:
+    return "pkexec" if cmd_exists("pkexec") else "sudo -A"
+
+
+def file_install_command(path: str) -> str | None:
+    """`pacman -U` for one package file; None unless it is an absolute path to a *.pkg.tar.* file."""
+    if not path.startswith("/") or not is_pkg_file(path):
+        return None
+    return f"{_root_cmd()} pacman -U --noconfirm -- {shlex.quote(path)}"
+
+
+def refresh_command() -> str:
+    """Download the package databases. Nothing is installed or upgraded by this."""
+    return f"{_root_cmd()} pacman -Sy"
 
 
 def progress_verb(g: Groups) -> str:
