@@ -593,6 +593,78 @@ def run_checks(app):
         and window.count_lbl.get_text().endswith("2 popular picks"),
     )
 
+    # ---- a search stays when a category is picked, and the category then filters it
+    window.all_packages = [
+        P(name="local-a", version="1", new_version="2", description="", repo="pacman"),
+        P(name="local-b", version="1", new_version="", description="", repo="aur"),
+        P(name="other", version="1", new_version="", description="local tool", repo="pacman"),
+        P(name="zzz", version="1", new_version="", description="", repo="pacman"),
+    ]
+    window.pacman_sync_full = {"localrepo": {"version": "1", "desc": "x"}}
+    window._find_installable_flatpak_matches = lambda q: []
+    window._find_installable_aur_matches = lambda q: [
+        P(
+            name="local-aur-new",
+            version="",
+            new_version="1",
+            description="",
+            repo="aur",
+            installed=False,
+        )
+    ]
+
+    def found():
+        return sorted(p.name for p in window.filtered)
+
+    window.current_filter = "installed"
+    window.search.set_text("local")
+    window._do_search()
+    check(
+        "search: without a category pick it covers every source",
+        found() == ["local-a", "local-aur-new", "local-b", "localrepo", "other"],
+    )
+    window._on_filter(None, "aur")
+    check(
+        "search + AUR: the search text stays, only AUR matches are listed",
+        window.search.get_text() == "local" and found() == ["local-aur-new", "local-b"],
+    )
+    check(
+        "search + AUR: the AUR entry is the highlighted one",
+        window._btn_label(window._filter_btns["aur"]).has_css_class("active-filter")
+        and not window._btn_label(window._filter_btns["all"]).has_css_class("active-filter"),
+    )
+    window._on_filter(None, "installed")
+    check(
+        "search + Installed: only the installed matches",
+        found() == ["local-a", "local-b", "other"],
+    )
+    window._on_filter(None, "pacman")
+    check(
+        "search + Pacman: installed and not installed pacman matches",
+        found() == ["local-a", "localrepo", "other"],
+    )
+    window._on_filter(None, "updates")
+    check("search + Updates: only matches with an update", found() == ["local-a"])
+    window._on_filter(None, "all")
+    check(
+        "search + All: every source again",
+        found() == ["local-a", "local-aur-new", "local-b", "localrepo", "other"],
+    )
+    window._on_filter(None, "aur")
+    window.search.set_text("")
+    pump(0.3)
+    check(
+        "search cleared: the picked category is listed whole, the scope is forgotten",
+        window._search_scope is None and window.current_filter == "aur",
+    )
+    window._on_filter(None, "pacman")
+    check(
+        "a category picked without a search is a plain category view",
+        window._search_scope is None and window.search.get_text() == "",
+    )
+    del window._find_installable_flatpak_matches, window._find_installable_aur_matches
+    window.current_filter = "installed"
+
     # ---- changelog panel: refresh button and request-limit hint
     def show(changelog):
         package = P(name="x", version="1", new_version="", description="", repo="aur")
