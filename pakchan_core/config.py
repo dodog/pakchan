@@ -63,6 +63,7 @@ SETTING_DEFAULTS = {
     "source_snap": True,
     "background": False,  # keep running in the tray when the window is closed
     "pkgbuild_diff": True,  # show what changed in the PKGBUILD before updating AUR packages
+    "pkgbuild_review_install": False,  # always show the PKGBUILD review before installing a new AUR package
     "flatpak_install_scope": "ask",  # where new Flatpaks go when a remote is in both: ask|system|user
 }
 
