@@ -170,6 +170,16 @@ class PrefsMixin:
             "notify::active", lambda r, _p: set_setting("pkgbuild_diff", r.get_active())
         )
         review.add(review_row)
+        install_row = Adw.SwitchRow(
+            title="Review PKGBUILD before installing",
+            subtitle="Shows the PKGBUILD and install scripts of a new AUR package, with the security "
+            "check, and asks before it is installed, even when nothing suspicious is found.",
+        )
+        install_row.set_active(get_setting("pkgbuild_review_install"))
+        install_row.connect(
+            "notify::active", lambda r, _p: set_setting("pkgbuild_review_install", r.get_active())
+        )
+        review.add(install_row)
         sources.add(review)
 
         helps = Adw.PreferencesGroup(

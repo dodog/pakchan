@@ -28,7 +28,14 @@ from ..system.apply_plan import (
 )
 from ..system.aur import aur_info
 from ..system.flatpak_remotes import flatpak_remote_scopes, resolve_install_scopes
-from ..system.pkgbuild import aur_pkgbuild_review, bullet_list, local_build_date, review_lines
+from ..system.pkgbuild import (
+    aur_pkgbuild_review,
+    bullet_list,
+    local_build_date,
+    review_lines,
+    security_lines,
+)
+from ..system.pkgscan import RED, worst_tier
 from ..system.providers import provider_choices, provider_index, satisfied_names
 from ..system.updates import pacman_install_preview, pacman_removal_preview, pacman_selection
 from ..util import aur_helper
@@ -155,13 +162,11 @@ class ApplyMixin:
 
     # (package, as_dep) while an install-reason change is running, else None
     _reason_change: tuple | None = None
-    # Called with the exit status when the running command ends, instead of the usual
-    # "reload the package list" (see _update_finished). None for an ordinary apply.
+
     _run_done = None
-    # The private copy of a package file being installed; removed when the command ends
+
     _file_tmp_dir: str | None = None
-    # The running command installs a new package: if it fails while updates are waiting, the
-    # window explains the likely cause (a partial upgrade) instead of just the last error line
+
     _failure_hint_possible = False
     # The providers the user picked in the confirm dialog (not pacman's own choice): installed
     # first, as dependencies. Cleared when an action starts or the dialog is cancelled.
@@ -592,13 +597,22 @@ class ApplyMixin:
             self._provider_extras = ()
 
     def _review_then_apply(self, sel: list):
-        """AUR updates: first look at what changed in their PKGBUILDs"""
+        """AUR updates: first look at what changed in their PKGBUILDs. New AUR installs get the
+        security check too, and are only interrupted when it finds something dangerous, or
+        always when "review before installing" is on."""
+        review_updates = get_setting("pkgbuild_diff")
+        review_installs = get_setting("pkgbuild_review_install")
         aur = [
             p
             for p in sel
-            if p.repo == "aur" and p.installed and p.has_update and not p.marked_remove
+            if p.repo == "aur"
+            and not p.marked_remove
+            and (
+                (p.installed and p.has_update and review_updates)
+                or (not p.installed and (review_updates or review_installs))
+            )
         ]
-        if not aur or not get_setting("pkgbuild_diff"):
+        if not aur:
             self._do_apply(sel)
             return
         if self._review_busy:
@@ -610,11 +624,17 @@ class ApplyMixin:
 
     def _bg_pkgbuild_review(self, sel: list, pkgs: list):
         def one(p) -> dict:
+            installed = p.version if p.installed else ""  # '' = a new install
             try:
-                return aur_pkgbuild_review(p.name, p.version, local_build_date(p.name))
+                return aur_pkgbuild_review(p.name, installed, local_build_date(p.name))
             except Exception as e:  # one broken review must not sink the others
                 log.exception("PKGBUILD review of %s crashed", p.name)
-                return {"name": p.name, "installed": p.version, "error": str(e)}
+                return {
+                    "name": p.name,
+                    "installed": installed,
+                    "new_install": not installed,
+                    "error": str(e),
+                }
 
         with ThreadPoolExecutor(max_workers=4) as ex:
             reviews = list(ex.map(one, pkgs))
@@ -624,15 +644,72 @@ class ApplyMixin:
         self._review_busy = False
         self.apply_btn.set_sensitive(True)
         self._update_footer()
-        if all(r.get("unchanged") for r in reviews):
+        # Updates always show their diff. A new install only interrupts when the check found
+        # something dangerous, unless "review before installing" is on: a quiet check should not
+        # slow down every AUR install for someone who did not ask for the review.
+        always = get_setting("pkgbuild_review_install")
+        shown = [
+            r
+            for r in reviews
+            if not r.get("new_install") or always or worst_tier(r.get("findings", [])) == RED
+        ]
+        if not shown:
+            self._toast_new_install_check(reviews)
+            self._do_apply(sel)
+        elif all(r.get("unchanged") for r in shown):
             self._show_toast("No PKGBUILD changes since the installed versions.")
             self._do_apply(sel)
         else:
-            self._show_pkgbuild_review(sel, reviews)
+            self._show_pkgbuild_review(sel, shown)
+
+    def _toast_new_install_check(self, reviews: list):
+        """Say that new AUR installs were checked, so that a quiet check does not look like no
+        check at all."""
+        checked = [r for r in reviews if r.get("new_install")]
+        if not checked:
+            return
+        failed = [r["name"] for r in checked if r.get("error") or r.get("scan_failed")]
+        if failed:
+            self._show_toast(f"Could not check the PKGBUILD of {', '.join(failed[:3])}.")
+            return
+        names = ", ".join(r["name"] for r in checked[:3]) + ("…" if len(checked) > 3 else "")
+        self._show_toast(f"Checked the PKGBUILD of {names}: no suspicious patterns found.")
+
+    def _security_strip(self, reviews: list):
+        """The result of the security check, above the diff and apart from it: it is not part of
+        any PKGBUILD. None when there is nothing to say."""
+        rows = security_lines(reviews)
+        if not rows:
+            return None
+        styles = {
+            "ok": ["success"],
+            "alert-title": ["error", "heading"],
+            "alert": ["error"],
+            "caution-title": ["warning", "heading"],
+            "caution": ["warning"],
+            "code": ["monospace", "dim-label"],
+            "heading": ["heading"],
+            "note": ["dim-label"],
+        }
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for m in ("top", "bottom", "start", "end"):
+            getattr(box, f"set_margin_{m}")(12)
+        for text, kind in rows:
+            label = Gtk.Label(label=text, xalign=0, wrap=True)
+            label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            for css in styles.get(kind, []):
+                label.add_css_class(css)
+            box.append(label)
+        strip = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=200)
+        strip.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        strip.set_child(box)
+        return strip
 
     def _show_pkgbuild_review(self, sel: list, reviews: list) -> Adw.Window:
         """Read-only diff of the PKGBUILDs; Continue starts the update, Cancel leaves it."""
-        win = Adw.Window(transient_for=self, modal=True, title="Review PKGBUILD changes")
+        installing = all(r.get("new_install") for r in reviews)
+        title = "Review PKGBUILD before installing" if installing else "Review PKGBUILD changes"
+        win = Adw.Window(transient_for=self, modal=True, title=title)
         win.set_default_size(920, 660)
         buf = Gtk.TextBuffer()
 
@@ -669,9 +746,14 @@ class ApplyMixin:
         scroller.set_child(view)
         scroller.set_vexpand(True)
 
+        dangerous = any(worst_tier(r.get("findings", [])) == RED for r in reviews)
         cancel = Gtk.Button(label="Cancel")
-        go = Gtk.Button(label="Continue update")
-        go.add_css_class("suggested-action")
+        if dangerous:
+            go_label = "Install anyway"
+        else:
+            go_label = "Continue install" if installing else "Continue update"
+        go = Gtk.Button(label=go_label)
+        go.add_css_class("destructive-action" if dangerous else "suggested-action")
         cancel.connect("clicked", lambda _b: win.close())
         go.connect("clicked", lambda _b: (win.close(), self._do_apply(sel)))
         bar = Gtk.Box(spacing=8)
@@ -684,13 +766,21 @@ class ApplyMixin:
         header = Adw.HeaderBar()
         header.set_title_widget(
             Adw.WindowTitle(
-                title="Review PKGBUILD changes",
-                subtitle=f"{len(reviews)} AUR package{'s' if len(reviews) != 1 else ''} to update",
+                title=title,
+                subtitle=f"{len(reviews)} AUR package{'s' if len(reviews) != 1 else ''} to review"
+                + (" \u2014 something looks dangerous" if dangerous else ""),
             )
         )
         content = Adw.ToolbarView()
         content.add_top_bar(header)
-        content.set_content(scroller)
+        # The security result gets its own strip: inside the text it looked like part of the diff
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        strip = self._security_strip(reviews)
+        if strip is not None:
+            body.append(strip)
+            body.append(Gtk.Separator())
+        body.append(scroller)
+        content.set_content(body)
         content.add_bottom_bar(bar)
         win.set_content(content)
 
