@@ -1,6 +1,6 @@
 """The Package class: one package from any source."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -30,6 +30,31 @@ class Package:
     display_name: str = (
         ""  # nice name (e.g. "Text Editor") — falls back to `name` (the technical id) when empty
     )
+    # What the local pacman database knows about an installed pacman/AUR package
+    optdepends: str = ""  # one "name: reason" per line
+    provides: str = ""
+    conflicts: str = ""
+    replaces: str = ""
+    install_date: int = 0  # seconds since the epoch, 0 = unknown
+    required_by: list[str] = field(default_factory=list)  # installed packages that depend on it
+    optional_for: list[str] = field(default_factory=list)  # ... and that list it as optional
+
+    @property
+    def is_pacman_family(self) -> bool:
+        return self.installed and self.repo in ("pacman", "aur")
+
+    @property
+    def is_explicit(self) -> bool:
+        """Installed on purpose, not pulled in as a dependency."""
+        return self.is_pacman_family and not self.is_dep
+
+    @property
+    def is_orphan(self) -> bool:
+        """Installed as a dependency, and nothing needs it any more (not even optionally):
+        what `pacman -Qdt` lists."""
+        return (
+            self.is_pacman_family and self.is_dep and not self.required_by and not self.optional_for
+        )
 
     @property
     def has_update(self) -> bool:

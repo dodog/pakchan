@@ -31,6 +31,8 @@ PAGES = (
     ("flatpak", "Flatpak", "application-x-executable-symbolic"),
     ("snap", "Snap", "package-x-generic-symbolic"),
     ("updates", "Updates", "software-update-available-symbolic"),
+    ("explicit", "Explicit", "starred-symbolic"),  # installed on purpose, not as a dependency
+    ("orphans", "Orphans", "user-trash-symbolic"),  # dependencies nothing needs any more
 )
 _START_PAGES = tuple(key for key, _label, _icon in PAGES)
 # The icon of each package source (beside its badge, and in place of an app icon)
