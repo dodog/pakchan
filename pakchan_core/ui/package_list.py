@@ -7,7 +7,14 @@ from types import SimpleNamespace
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
-from ..config import PAGES, SORT_OPTIONS, SOURCE_ICONS, SOURCE_SETTINGS, get_setting
+from ..config import (
+    PAGE_GROUPS,
+    PAGES,
+    SORT_OPTIONS,
+    SOURCE_ICONS,
+    SOURCE_SETTINGS,
+    get_setting,
+)
 from ..model import Package
 from .common import classify_selection
 
@@ -44,17 +51,19 @@ class ListMixin:
         sb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         sb.set_size_request(162, -1)
 
-        lbl = Gtk.Label(label="BROWSE")
-        lbl.add_css_class("sidebar-hdr")
-        lbl.set_xalign(0)
-        sb.append(lbl)
-
         self._filter_btns: dict[str, Gtk.Button] = {}
-        for key, label, icon in PAGES:
-            btn = self._mkbtn(label, icon)
-            btn.connect("clicked", self._on_filter, key)
-            self._filter_btns[key] = btn
-            sb.append(btn)
+        pages = {key: (label, icon) for key, label, icon in PAGES}
+        for heading, keys in PAGE_GROUPS:
+            lbl = Gtk.Label(label=heading)
+            lbl.add_css_class("sidebar-hdr")
+            lbl.set_xalign(0)
+            sb.append(lbl)
+            for key in keys:
+                label, icon = pages[key]
+                btn = self._mkbtn(label, icon)
+                btn.connect("clicked", self._on_filter, key)
+                self._filter_btns[key] = btn
+                sb.append(btn)
 
         for name, key in SOURCE_SETTINGS.items():  # hide the sources that are turned off
             self._filter_btns[name].set_visible(get_setting(key))
