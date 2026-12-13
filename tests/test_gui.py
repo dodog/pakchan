@@ -997,6 +997,34 @@ def run_checks(app):
 
     del window._start_runner, window._show_toast, window._load_packages
 
+    # ---- the sidebar is grouped under headings
+    entries = []
+    child = window.split.get_sidebar().get_first_child()
+    while child:
+        if isinstance(child, Gtk.Label):
+            entries.append(child.get_label())
+        else:
+            entries.append(window._btn_label(child).get_label())
+        child = child.get_next_sibling()
+    check(
+        "sidebar: each heading is followed by its pages",
+        entries
+        == [
+            "BROWSE",
+            "All",
+            "Installed",
+            "Updates",
+            "INSTALLED FROM",
+            "Pacman",
+            "AUR",
+            "Flatpak",
+            "Snap",
+            "INSTALLED AS",
+            "Explicit",
+            "Orphans",
+        ],
+    )
+
     # ---- changelog panel: refresh button and request-limit hint
     def show(changelog):
         package = P(name="x", version="1", new_version="", description="", repo="aur")

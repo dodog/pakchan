@@ -145,9 +145,20 @@ check(
 
 # ---- the pages
 keys = [key for key, _label, _icon in pk.PAGES]
+grouped = [key for _heading, group in pk.PAGE_GROUPS for key in group]
 check(
-    "pages: Explicit and Orphans are in the sidebar table, after the sources and Updates",
-    keys[-3:] == ["updates", "explicit", "orphans"],
+    "sidebar groups: together they list every page once, in the order of the page table",
+    grouped == keys,
+)
+check(
+    "sidebar groups: Updates is a place to look, the four sources are together, "
+    "Explicit and Orphans share a group that says how they are installed",
+    dict(pk.PAGE_GROUPS)
+    == {
+        "BROWSE": ("all", "installed", "updates"),
+        "INSTALLED FROM": ("pacman", "aur", "flatpak", "snap"),
+        "INSTALLED AS": ("explicit", "orphans"),
+    },
 )
 
 check.finish()
