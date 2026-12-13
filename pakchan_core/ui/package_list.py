@@ -36,6 +36,9 @@ class ListMixin:
     """The sidebar and the package list: rows, filter, sort, search, selection."""
 
     _ACTION_ICON_CSS_CLASSES = ("action-install", "action-update", "action-remove")
+    # Category picked while a search is active: the search then filters that category only.
+    # None = the search covers every source.
+    _search_scope: str | None = None
 
     def _build_sidebar(self):
         sb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -426,11 +429,23 @@ class ListMixin:
         flt = self.current_filter
         q = self.search.get_text().lower().strip()
 
-        # Fix issue 2: search always across ALL packages, ignore source filter
+        # A search covers every source, until a category is picked: then it filters that category
         if q:
+            scope = self._search_scope
             pool = [
                 p for p in self.all_packages if q in p.name.lower() or q in p.description.lower()
             ]
+            finders = {
+                "pacman": self._find_installable_matches,
+                "flatpak": self._find_installable_flatpak_matches,
+                "aur": self._find_installable_aur_matches,
+            }
+            if scope in finders or scope == "snap":
+                pool = [p for p in pool if p.repo == scope]
+            elif scope == "updates":
+                pool = [p for p in pool if p.has_update]
+            # "installed" keeps the installed matches and adds nothing that is not installed yet
+            wanted = list(finders) if scope in (None, "all") else [s for s in finders if s == scope]
             timing: dict[str, float] = {}
 
             def timed(label, fn):
@@ -439,11 +454,9 @@ class ListMixin:
                 timing[label] = time.perf_counter() - t0
                 return found
 
-            self.search_extra_results = (
-                timed("pacman", self._find_installable_matches)
-                + timed("flatpak", self._find_installable_flatpak_matches)
-                + timed("aur", self._find_installable_aur_matches)
-            )
+            self.search_extra_results = [
+                p for label in wanted for p in timed(label, finders[label])
+            ]
             pool = pool + self.search_extra_results
             if sum(timing.values()) > 0.3:
                 log.info(
@@ -475,8 +488,14 @@ class ListMixin:
             self.list_stack.set_visible_child_name("empty")
             if q:
                 self.empty_state.set_title("No matching packages")
+                labels = {key: label for key, label, _icon in PAGES}
+                where = (
+                    f" in {labels.get(self._search_scope, self._search_scope)}"
+                    if self._search_scope not in (None, "all")
+                    else ""
+                )
                 self.empty_state.set_description(
-                    f"Nothing matches “{q}”. Try a different search term."
+                    f"Nothing matches “{q}”{where}. Try a different search term."
                 )
             else:
                 self.empty_state.set_title("No packages here")
@@ -522,7 +541,11 @@ class ListMixin:
         self.current_filter = key
         if self.split.get_collapsed():
             self.split.set_show_sidebar(False)  # fold the categories away after a pick
-        self.search.set_text("")  # clear search — restores category browsing
+        if self.search.get_text().strip():
+            self._search_scope = key  # keep the search; the category now filters it
+        else:
+            self._search_scope = None
+            self.search.set_text("")
         self._hl_sidebar()
         if key != "updates":
             # Only clear install/update selections
@@ -544,16 +567,17 @@ class ListMixin:
         q = self.search.get_text().strip()
         self._searched = q
         if q:
-            # Search crosses all sources — reset sidebar highlight but not the filter
-            for btn in self._filter_btns.values():
+            # Highlight the category the search is limited to, "All" when it covers everything
+            shown = self._search_scope or "all"
+            for key, btn in self._filter_btns.items():
                 lbl = self._btn_label(btn)
                 if lbl:
-                    lbl.remove_css_class("active-filter")
-            # Highlight "all" as active during search
-            all_lbl = self._btn_label(self._filter_btns["all"])
-            if all_lbl:
-                all_lbl.add_css_class("active-filter")
+                    if key == shown:
+                        lbl.add_css_class("active-filter")
+                    else:
+                        lbl.remove_css_class("active-filter")
         else:
+            self._search_scope = None
             self._hl_sidebar()
         self._populate_list()
 
