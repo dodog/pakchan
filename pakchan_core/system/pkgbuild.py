@@ -1,6 +1,7 @@
 """AUR PKGBUILDs: fetching them, their git history, and the review before installing."""
 
 import difflib
+import logging
 import re
 import shutil
 import tempfile
@@ -12,7 +13,10 @@ from typing import Any
 
 from ..net import http_get_json, run_git
 from ..util import cmd_exists, is_safe_ident
+from . import pkgscan
 from .local_db import PACMAN_LOCAL
+
+log = logging.getLogger("pakchan")
 
 _PKGBUILD_FILE_CAP = 200_000  # bytes read from any one file of an AUR package
 
@@ -162,9 +166,21 @@ def _git_tree_files(repo: str, rev: str) -> list:
     return out.splitlines() if rc == 0 else []
 
 
+def _scan(res: dict, files: list) -> None:
+    """Add the security check (system/pkgscan.py) to a review. A bug in the check must never
+    keep someone from updating, so a crash is logged and only noted in the review."""
+    try:
+        res["findings"] = pkgscan.scan_package(files)
+    except Exception:
+        log.exception("security check of %s crashed", res.get("name"))
+        res["scan_failed"] = True
+
+
 def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
     """What changed in an AUR package's PKGBUILD and install scripts since the installed version.
-    files: {name, kind: diff|added|removed|full, text}; other: changed files that are not shown."""
+    files: {name, kind: diff|added|removed|full, text}; other: changed files that are not shown.
+    installed '' means a new install: the files are shown in full, and checked.
+    findings: what the security check found (see system/pkgscan.py)."""
     res: dict[str, Any] = {
         "name": name,
         "installed": installed,
@@ -175,6 +191,8 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
         "files": [],
         "other": [],
         "unchanged": False,
+        "findings": [],
+        "new_install": not installed,
     }
     if not cmd_exists("git"):
         res["error"] = "git is not installed"
@@ -210,6 +228,7 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
                 if text is not None:
                     commits.append((h, int(when), text))
         old, res["how"] = _pick_old_commit(commits, installed, build_date)
+        scan_files: list = []  # what the security check reads: name, old text, new text
 
         head_files = _git_tree_files(repo, "HEAD")
         shown = [
@@ -220,11 +239,15 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
             res["note"] = (
                 "Could not find the version you have installed in the AUR history, "
                 "so the current files are shown in full."
+                if installed
+                else "New install: the current files are shown in full."
             )
             for fname in shown:
                 text = _git_show(repo, f"HEAD:{fname}")
                 if text is not None:
                     res["files"].append({"name": fname, "kind": "full", "text": text})
+                    scan_files.append({"name": fname, "old": None, "new": text})
+            _scan(res, scan_files)
             return res
 
         old_files = set(_git_tree_files(repo, old))
@@ -237,6 +260,9 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
             after = _git_show(repo, f"HEAD:{fname}") if fname in head_files else ""
             if before == after:
                 continue
+            scan_files.append(
+                {"name": fname, "old": before or "", "new": after if fname in head_files else None}
+            )
             kind = (
                 "added"
                 if fname not in old_files
@@ -252,6 +278,7 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
         )
         res["other"] = [f for f in changed.splitlines() if f and f not in names and f != ".SRCINFO"]
         res["unchanged"] = not res["files"] and not res["other"]
+        _scan(res, scan_files)
     return res
 
 
@@ -266,6 +293,8 @@ def review_lines(reviews: list) -> list:
             if r.get("new_version")
             else r.get("installed", "")
         )
+        if r.get("new_install"):
+            arrow = f"new install {r.get('new_version', '')}".rstrip()
         lines.append((f"{r['name']}   {arrow}", "heading"))
         if r.get("error"):
             lines.append((f"Could not check the PKGBUILD: {r['error']}", "error"))
@@ -314,6 +343,28 @@ def review_lines(reviews: list) -> list:
                     "note",
                 )
             )
+    return lines
+
+
+def security_lines(reviews: list) -> list:
+    """The result of the security check as (text, kind) pairs for the strip above the diff in the
+    review window. It is kept out of review_lines so that it cannot be mistaken for part of a
+    PKGBUILD. Nothing at all when no review was checked."""
+    checked = [
+        r for r in reviews if "findings" in r and not r.get("error") and not r.get("unchanged")
+    ]
+    lines: list = []
+    for r in checked:
+        if r.get("scan_failed"):
+            rows = [("The security check could not be run.", "note")]
+        else:
+            rows = pkgscan.summary_lines(r["findings"]) if r["findings"] else []
+        if rows:
+            if len(checked) > 1:
+                lines.append((r["name"], "heading"))
+            lines.extend(rows)
+    if checked and not lines:
+        return pkgscan.summary_lines([])
     return lines
 
 
