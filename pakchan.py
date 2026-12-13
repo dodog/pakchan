@@ -43,6 +43,7 @@ from pakchan_core.ui.detail import DetailMixin
 from pakchan_core.ui.loading import LoadingMixin
 from pakchan_core.ui.package_list import ListMixin
 from pakchan_core.ui.preferences import PrefsMixin
+from pakchan_core.ui.system_actions import SystemActionsMixin
 from pakchan_core.ui.tray import APP_ID, TrayIcon, activate_with_token
 from pakchan_core.util import dbg, setup_logging
 
@@ -171,6 +172,7 @@ class PakchanWindow(
     DetailMixin,
     PrefsMixin,
     ApplyMixin,
+    SystemActionsMixin,
     Adw.ApplicationWindow,
 ):
     def _on_start_maximized(self, *_a):
@@ -329,6 +331,8 @@ class PakchanWindow(
         menu_btn.set_tooltip_text("Menu")
 
         menu = Gio.Menu()
+        menu.append("Install from file…", "win.install_file")
+        menu.append("Refresh databases", "win.refresh_databases")
         menu.append("Preferences", "win.preferences")
         menu.append("Submit changelog source", "win.submit_source")
         menu.append("About Pakchan", "win.about")
@@ -347,6 +351,8 @@ class PakchanWindow(
         app = self.get_application()
         for name, handler, accels in (
             ("preferences", self._on_preferences, ["<Control>comma"]),
+            ("install_file", self._on_install_file, []),
+            ("refresh_databases", self._on_refresh_databases, []),
             ("shortcuts", self._on_shortcuts, ["<Control>question", "F1"]),
             ("refresh", lambda *_: self._load_packages(), ["<Control>r", "F5"]),
             ("close_window", lambda *_: self._quit(), ["<Control>q"]),
@@ -439,6 +445,11 @@ class PakchanWindow(
         key_controller.connect("key-pressed", self._on_window_key)
         self.add_controller(key_controller)
 
+        # A package file dropped on the window offers to install it
+        drop = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
+        drop.connect("drop", self._on_file_drop)
+        self.add_controller(drop)
+
         # The badge colours have a dark variant, switched by this class
         style = Adw.StyleManager.get_default()
         style.connect("notify::dark", self._on_dark_changed)
@@ -484,32 +495,6 @@ class PakchanWindow(
         except GLib.Error:
             dbg(f"could not open {url}")
             self._show_toast("Could not open the browser.")
-
-    # ── Sort ──────────────────────────────────────────────────────────────────
-
-    # ── List population ───────────────────────────────────────────────────────
-
-    # ── Loading ───────────────────────────────────────────────────────────────
-
-    # ── Online update check (second phase of loading) ─────────────────────────
-
-    # ── Events ────────────────────────────────────────────────────────────────
-
-    # ── Detail panel ──────────────────────────────────────────────────────────
-
-    # ── PKGBUILD tab (AUR packages only) ──────────────────────────────────────
-
-    # ── About & Menu ──────────────────────────────────────────────────────────
-
-    # ── Preferences ─────────────────────────────────────────────────────────────────────
-
-    # ── Keyboard shortcuts ─────────────────────────────────────────────────────
-
-    # ── Apply updates ─────────────────────────────────────────────────────────
-
-    # ── Integrated update panel ──────────────────────────────────────────────
-
-    # ── Pty-less fallback (used when Vte isn't installed, and always for AUR installs even when it is — see _do_apply's comment on why) ───────────────────────────────
 
     def _show_toast(
         self, title: str, timeout: int = 8, button_label: str | None = None, button_cb=None
