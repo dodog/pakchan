@@ -1,5 +1,6 @@
 """Reading the pacman local and sync databases directly."""
 
+import re
 import tarfile
 import zlib
 from pathlib import Path
@@ -74,8 +75,49 @@ def read_local_db() -> dict:
             **_basic_info(fields),
             "size": " ".join(fields.get("size", [""])),
             "reason": reason,
+            "installdate": " ".join(fields.get("installdate", [""])),
+            # an optional dependency is "name: reason", and the reason may hold commas
+            "optdepends": "\n".join(fields.get("optdepends", [])),
+            "provides": ", ".join(fields.get("provides", [])),
+            "conflicts": ", ".join(fields.get("conflicts", [])),
+            "replaces": ", ".join(fields.get("replaces", [])),
         }
     return pkgs
+
+
+def _dep_name(entry: str) -> str:
+    """The name in a dependency such as 'glibc>=2.38' or 'libfoo.so=1-64'."""
+    return re.split(r"[<>=]", entry, maxsplit=1)[0].strip()
+
+
+def reverse_deps(local_db: dict) -> tuple[dict, dict]:
+    """Who needs whom among the installed packages, from what read_local_db returned.
+
+    Returns ({package: [packages that depend on it]}, {package: [packages that list it as an
+    optional dependency]}), each list sorted. A dependency can be met by a package that
+    `provides` it, so the providers count as needed too. Version limits are not compared.
+    """
+    providers: dict[str, set[str]] = {}
+    for name, info in local_db.items():
+        providers.setdefault(name, set()).add(name)
+        for entry in info.get("provides", "").split(","):
+            if provided := _dep_name(entry):
+                providers.setdefault(provided, set()).add(name)
+    required: dict[str, set[str]] = {}
+    optional: dict[str, set[str]] = {}
+    for name, info in local_db.items():
+        for entry in info.get("depends", "").split(","):
+            for target in providers.get(_dep_name(entry), ()):
+                if target != name:
+                    required.setdefault(target, set()).add(name)
+        for line in info.get("optdepends", "").splitlines():
+            for target in providers.get(_dep_name(line.split(":", 1)[0]), ()):
+                if target != name:
+                    optional.setdefault(target, set()).add(name)
+    return (
+        {k: sorted(v) for k, v in required.items()},
+        {k: sorted(v) for k, v in optional.items()},
+    )
 
 
 def read_sync_db() -> tuple[set, dict, bool]:

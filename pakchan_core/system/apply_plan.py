@@ -152,6 +152,16 @@ def build_runner(cmds: list[str], env_prefix: str) -> str:
     )
 
 
+def reason_command(name: str, as_dep: bool) -> str | None:
+    """The command that marks an installed package as a dependency or as explicitly installed
+    (`pacman -D`); None if the name must not reach a shell."""
+    if not is_safe_ident(name):
+        return None
+    root = "pkexec" if cmd_exists("pkexec") else "sudo -A"
+    flag = "--asdeps" if as_dep else "--asexplicit"
+    return f"{root} pacman -D {flag} {shlex.quote(name)}"
+
+
 def progress_verb(g: Groups) -> str:
     """What the progress line says: Removing if the selection only removes, else Updating."""
     return "Removing" if g.removes and not g.installs else "Updating"

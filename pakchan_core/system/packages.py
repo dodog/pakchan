@@ -13,7 +13,13 @@ from ..net import http_get_json
 from ..util import cmd_exists, dbg, run
 from .aur import aur_versions
 from .flatpak_index import flatpak_app_info
-from .local_db import PACMAN_LOCAL, pkg_name_from_dir, read_local_db, read_sync_db
+from .local_db import (
+    PACMAN_LOCAL,
+    pkg_name_from_dir,
+    read_local_db,
+    read_sync_db,
+    reverse_deps,
+)
 from .updates import (
     installed_flatpak_versions,
     pending_flatpak_updates_cached,
@@ -145,6 +151,13 @@ def _desktop_entries_info() -> dict[str, tuple[str, str]]:
     return result
 
 
+def _to_int(s: str) -> int:
+    try:
+        return int(s)
+    except (ValueError, TypeError):
+        return 0
+
+
 def _load_pacman_aur(local_db: dict, sync_names: set, sync_full: dict | None = None) -> list:
     """The installed pacman and AUR packages, with the updates the local databases show."""
     installed = {n: i.get("version", "") for n, i in local_db.items()}
@@ -155,6 +168,7 @@ def _load_pacman_aur(local_db: dict, sync_names: set, sync_full: dict | None = N
     foreign = {n: v for n, v in installed.items() if n not in sync_names}
     aur_pending = updates_from_versions(aur_versions(foreign), foreign)
     desktop_info = _desktop_entries_info()
+    required_by, optional_for = reverse_deps(local_db)
 
     pkgs = []
     for name, info in sorted(local_db.items()):
@@ -188,6 +202,13 @@ def _load_pacman_aur(local_db: dict, sync_names: set, sync_full: dict | None = N
                 has_desktop_entry=(name in desktop_info),
                 icon_name=icon_name,
                 display_name=display_name,
+                optdepends=info.get("optdepends", ""),
+                provides=info.get("provides", ""),
+                conflicts=info.get("conflicts", ""),
+                replaces=info.get("replaces", ""),
+                install_date=_to_int(info.get("installdate", "")),
+                required_by=required_by.get(name, []),
+                optional_for=optional_for.get(name, []),
             )
         )
     return pkgs
