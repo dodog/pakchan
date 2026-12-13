@@ -232,6 +232,17 @@ check(
     and pk.file_install_command("/home/me/a.pkg.tar.zst\n/bin/sh") is None,
 )
 check("refresh command: pacman -Sy with pkexec", pk.refresh_command() == "pkexec pacman -Sy")
+check(
+    "provider command: the providers picked are installed as dependencies, names quoted",
+    pk.provider_command(["jre-openjdk-headless", "lib32-x"])
+    == "pkexec pacman -S --asdeps --noconfirm jre-openjdk-headless lib32-x",
+)
+check(
+    "provider command: nothing picked, or a name that must not reach a shell, gives none",
+    pk.provider_command([]) is None
+    and pk.provider_command(["ok", "bad; rm -rf /"]) is None
+    and pk.provider_command(["--noconfirm"]) is None,
+)
 pk.cmd_exists = lambda cmd: False
 check(
     "commands: sudo -A when there is no pkexec",

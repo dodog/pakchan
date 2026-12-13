@@ -849,7 +849,7 @@ def run_checks(app):
     window._offer_file_install("/tmp/notes.txt")
     check(
         "install file: a file that is not a package file is refused before pacman is asked",
-        toasts == ["That is not a package file (*.pkg.tar.*)."] and not window._file_check_busy,
+        toasts == ["That is not a package file or a Flatpak file."] and not window._file_check_busy,
     )
     toasts.clear()
 
@@ -994,6 +994,174 @@ def run_checks(app):
     window._update_finished(0)
     check("failure hint: nothing is explained when the install worked", len(explained) == 1)
     del window._explain_pending_failure, window._local_db_has_pending
+
+    # ---- install a Flatpak file (.flatpakref, .flatpak): the runner is stubbed
+    count = len(ran)
+    window._install_flatpak_file("/tmp/x y/app.flatpakref", "ref", "user")
+    check(
+        "flatpak file: a .flatpakref is installed with --from for the chosen installation, no pkexec",
+        len(ran) == count + 1
+        and "flatpak install -y --user --from '/tmp/x y/app.flatpakref'" in ran[-1]
+        and "pkexec" not in ran[-1]
+        and window.update_spinner.get_spinning(),
+    )
+    window.update_spinner.stop()
+    window._install_flatpak_file("/tmp/a.flatpak", "bundle", "system")
+    check(
+        "flatpak file: a bundle is installed with --bundle",
+        "flatpak install -y --system --bundle /tmp/a.flatpak" in ran[-1],
+    )
+    window.update_spinner.stop()
+    count = len(ran)
+    window._install_flatpak_file("/tmp/a.txt", "ref", "user")
+    check(
+        "flatpak file: a name that is not a Flatpak file starts nothing",
+        len(ran) == count and toasts[-1] == "That file cannot be installed.",
+    )
+    tmp_dir = tempfile.mkdtemp(prefix="pakchan-pkg-")
+    window._file_tmp_dir = tmp_dir
+    window._on_flatpak_file_response("cancel", f"{tmp_dir}/a.flatpakref", "ref", "")
+    check(
+        "flatpak file: Cancel removes the private copy and starts nothing",
+        len(ran) == count and not Path(tmp_dir).exists() and window._file_tmp_dir is None,
+    )
+    window._on_flatpak_file_response("system", "/tmp/a.flatpakref", "ref", "")
+    check(
+        "flatpak file: the answer in the dialog decides the installation",
+        "--system --from" in ran[-1],
+    )
+    window.update_spinner.stop()
+    window._on_flatpak_file_response("install", "/tmp/a.flatpakref", "ref", "user")
+    check(
+        "flatpak file: a saved preference is used when the dialog does not ask",
+        "--user --from" in ran[-1],
+    )
+    window.update_spinner.stop()
+
+    offered = []
+    window._offer_flatpak_file = lambda path, kind: offered.append((path, kind))
+    window._offer_file_install("/tmp/a.flatpakref")
+    window._offer_file_install("/tmp/b.flatpak")
+    check(
+        "flatpak file: files are sent to the Flatpak route by their extension",
+        offered == [("/tmp/a.flatpakref", "ref"), ("/tmp/b.flatpak", "bundle")],
+    )
+    check(
+        "drop: a Flatpak file is accepted",
+        window._on_file_drop(None, Dropped("/tmp/c.flatpak"), 0, 0) is True
+        and offered[-1] == ("/tmp/c.flatpak", "bundle"),
+    )
+    del window._offer_flatpak_file
+    real_exists = pk.cmd_exists
+    pk.cmd_exists = lambda cmd: False
+    toasts.clear()
+    window._offer_flatpak_file("/tmp/a.flatpakref", "ref")
+    pk.cmd_exists = real_exists
+    check(
+        "flatpak file: without Flatpak installed it says so and reads nothing",
+        toasts == ["Flatpak is not installed."] and not window._file_check_busy,
+    )
+
+    # ---- provider choices in the install dialog (the dialog and the runner are stubbed)
+    fake_sync = {
+        "app": {"depends": "java-runtime-headless", "provides": "", "desc": "An app"},
+        "jdk-a": {"depends": "", "provides": "java-runtime-headless=21", "desc": "The full JDK"},
+        "jre-b": {
+            "depends": "",
+            "provides": "java-runtime-headless=21",
+            "desc": "Only the runtime",
+        },
+    }
+    window.pacman_sync_full = fake_sync
+    window.all_packages = []
+    prov_app = P(
+        name="app", version="", new_version="1", description="", repo="pacman", installed=False
+    )
+    dry_run = [("app", "1"), ("jdk-a", "21")]
+    choices = window._provider_choices_for([prov_app], dry_run)
+    check(
+        "provider dialog: the question and pacman's own choice come from the dry run",
+        len(choices) == 1
+        and choices[0]["dep"] == "java-runtime-headless"
+        and choices[0]["default"] == "jdk-a"
+        and choices[0]["providers"] == ["jdk-a", "jre-b"],
+    )
+    check(
+        "provider dialog: without a dry run there is no question",
+        window._provider_choices_for([prov_app], None) == []
+        and window._provider_choices_for([prov_app], []) == [],
+    )
+    _widget, rows = window._provider_rows(choices)
+    drop = rows[0][1]
+    check(
+        "provider dialog: one drop-down per question, on pacman's choice, with descriptions",
+        len(rows) == 1
+        and drop.get_selected() == 0
+        and window._provider_label("jre-b") == "jre-b \u2014 Only the runtime"
+        and window._provider_label("unknown") == "unknown",
+    )
+    check(
+        "provider dialog: leaving the drop-downs alone adds nothing",
+        window._chosen_providers(rows) == (),
+    )
+    drop.set_selected(1)
+    check(
+        "provider dialog: another provider picked is named",
+        window._chosen_providers(rows) == ("jre-b",),
+    )
+    many = [
+        {"dep": f"d{i}", "needed_by": "app", "providers": ["x", "y"], "default": "x"}
+        for i in range(7)
+    ]
+    big, big_rows = window._provider_rows(many)
+    texts = [w.get_label() for w in walk(big) if isinstance(w, Gtk.Label)]
+    check(
+        "provider dialog: only the first questions get a drop-down, the rest are counted",
+        len(big_rows) == 5 and any("and 2 more" in t for t in texts),
+    )
+
+    reviewed = []
+    window._review_then_apply = lambda s: reviewed.append(s)
+    window._on_apply_dialog_response(None, "apply", [prov_app], rows)
+    check(
+        "provider dialog: Install remembers the provider picked and goes on",
+        window._provider_extras == ("jre-b",) and reviewed == [[prov_app]],
+    )
+    window._on_apply_dialog_response(None, "cancel", [prov_app], rows)
+    check("provider dialog: Cancel forgets it", window._provider_extras == ())
+    window._on_apply_dialog_response(None, "apply", [prov_app])
+    check(
+        "provider dialog: a confirm without questions picks nothing",
+        window._provider_extras == () and len(reviewed) == 2,
+    )
+    del window._review_then_apply
+
+    window._provider_extras = ("jre-b",)
+    window._do_apply([prov_app])
+    check(
+        "apply: the provider picked is installed first, as a dependency, then the package",
+        "pacman -S --asdeps --noconfirm jre-b" in ran[-1]
+        and ran[-1].index("--asdeps") < ran[-1].index("pacman -S --noconfirm app")
+        and window._provider_extras == (),
+    )
+    window.update_spinner.stop()
+    window._do_apply([prov_app])
+    check("apply: with nothing picked there is no extra command", "--asdeps" not in ran[-1])
+    window.update_spinner.stop()
+
+    shown = []
+    window._show_confirm = lambda sel, extra, needed=None, choices=None: shown.append(choices)
+    window._preview_done([prov_app], (None, None), (dry_run, None))
+    check(
+        "provider dialog: the question reaches the confirm dialog",
+        shown[-1] and shown[-1][0]["default"] == "jdk-a",
+    )
+    window._preview_done([prov_app], (None, None), ([("app", "1")], None))
+    check(
+        "provider dialog: when the dry run shows no provider taken, the dialog gets no questions",
+        shown[-1] is None,
+    )
+    del window._show_confirm
 
     del window._start_runner, window._show_toast, window._load_packages
 
