@@ -81,6 +81,15 @@ class LoadingMixin:
             )
         elif flt == "updates":
             self.footer.set_text(f"{n_upd} pending update{'s' if n_upd != 1 else ''}")
+        elif flt == "explicit":
+            n_exp = sum(1 for p in pkgs if p.is_explicit)
+            self.footer.set_text(f"{n_exp} explicitly installed (not installed as a dependency)")
+        elif flt == "orphans":
+            n_orph = sum(1 for p in pkgs if p.is_orphan)
+            self.footer.set_text(
+                f"{n_orph} orphan{'s' if n_orph != 1 else ''}"
+                " — dependencies that nothing needs any more"
+            )
         else:
             src_count = sum(1 for p in pkgs if p.repo == flt)
             src_upd = sum(1 for p in pkgs if p.repo == flt and p.has_update)

@@ -444,6 +444,10 @@ class ListMixin:
                 pool = [p for p in pool if p.repo == scope]
             elif scope == "updates":
                 pool = [p for p in pool if p.has_update]
+            elif scope == "explicit":
+                pool = [p for p in pool if p.is_explicit]
+            elif scope == "orphans":
+                pool = [p for p in pool if p.is_orphan]
             # "installed" keeps the installed matches and adds nothing that is not installed yet
             wanted = list(finders) if scope in (None, "all") else [s for s in finders if s == scope]
             timing: dict[str, float] = {}
@@ -466,6 +470,12 @@ class ListMixin:
                 )
         elif flt == "updates":
             pool = [p for p in self.all_packages if p.has_update]
+            self.search_extra_results = []
+        elif flt == "explicit":
+            pool = [p for p in self.all_packages if p.is_explicit]
+            self.search_extra_results = []
+        elif flt == "orphans":
+            pool = [p for p in self.all_packages if p.is_orphan]
             self.search_extra_results = []
         elif flt == "installed":
             pool = list(self.all_packages)
@@ -497,6 +507,11 @@ class ListMixin:
                 self.empty_state.set_description(
                     f"Nothing matches “{q}”{where}. Try a different search term."
                 )
+            elif flt == "orphans":
+                self.empty_state.set_title("No orphans")
+                self.empty_state.set_description(
+                    "Every package that was installed as a dependency is still needed."
+                )
             else:
                 self.empty_state.set_title("No packages here")
                 self.empty_state.set_description("Nothing in this category right now.")
@@ -504,8 +519,8 @@ class ListMixin:
         # All items at once; GTK only creates widgets for the rows on screen
         self.store.splice(0, self.store.get_n_items(), [PkgItem(p) for p in pool])
 
-        # 'Select all' stays Updates-only; Apply button is always visible
-        is_upd = flt == "updates"
+        # 'Select all' is for the pages where a whole list is acted on at once
+        is_upd = flt in ("updates", "orphans")
         self.sel_all.set_visible(is_upd)
 
         self._update_counts_label()
@@ -586,6 +601,14 @@ class ListMixin:
         self._populate_list()
 
     def _on_select_all(self, btn):
+        if self.current_filter == "orphans":
+            # here a ticked box means "uninstall"
+            for p in self.filtered:
+                if p.is_orphan:
+                    p.checked = btn.get_active()
+                    p.marked_remove = btn.get_active()
+            self._populate_list()
+            return
         for p in self.filtered:
             if p.has_update:
                 p.checked = btn.get_active()

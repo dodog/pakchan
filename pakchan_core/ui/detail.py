@@ -121,6 +121,19 @@ class DetailMixin:
         while child := self.d_box.get_first_child():
             self.d_box.remove(child)
 
+    def _clear_detail(self):
+        """Nothing selected: the panel goes back to how it looks at the start."""
+        self.selected_pkg = None
+        self.d_name.set_markup("<b>Select a package</b>")
+        self.d_desc.set_text("Click a package to view details.")
+        self.d_icon.set_from_icon_name("package-x-generic-symbolic")
+        self._clear()
+        self._tab_btns["pkgbuild"].set_visible(False)
+        if self.current_tab == "pkgbuild":
+            self.current_tab = "changelog"
+            for k, b in self._tab_btns.items():
+                b.set_active(k == "changelog")
+
     def _render_detail(self):
         self._clear()
         pkg = self.selected_pkg
@@ -135,14 +148,51 @@ class DetailMixin:
         elif self.current_tab == "pkgbuild":
             self._render_pkgbuild(pkg)
 
-    def _info_row(self, label: str, value: str, is_url: bool = False):
-        hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    _FOLD_AFTER = 10  # a list of package names longer than this starts folded
+
+    def _info_key(self, label: str) -> Gtk.Label:
         lab = Gtk.Label(label=label)
         lab.add_css_class("dim-label")
-        lab.set_size_request(100, -1)
+        lab.set_size_request(112, -1)
         lab.set_xalign(0)
         lab.set_valign(Gtk.Align.START)
-        hb.append(lab)
+        return lab
+
+    def _info_names_row(self, label: str, names: list[str]):
+        """A list of package names, shown in full. A long one starts folded behind an arrow:
+        the count and the first names, and the whole list when it is opened."""
+        if len(names) <= self._FOLD_AFTER:
+            self._info_row(label, ", ".join(names) or "none")
+            return
+        count = f"{len(names)} packages"
+        everything = ", ".join(names)
+        summary = Gtk.Label(label=f"{count}: {everything}")
+        summary.set_xalign(0)
+        summary.set_ellipsize(Pango.EllipsizeMode.END)
+        full = Gtk.Label(label=everything)
+        full.set_xalign(0)
+        full.set_wrap(True)
+        full.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        full.set_selectable(True)
+        full.set_margin_top(4)
+        expander = Gtk.Expander()
+        expander.set_label_widget(summary)
+        expander.set_child(full)
+        expander.set_hexpand(True)
+        expander.connect(
+            "notify::expanded",
+            lambda exp, _p: summary.set_label(
+                count if exp.get_expanded() else f"{count}: {everything}"
+            ),
+        )
+        hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        hb.append(self._info_key(label))
+        hb.append(expander)
+        self.d_box.append(hb)
+
+    def _info_row(self, label: str, value: str, is_url: bool = False):
+        hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        hb.append(self._info_key(label))
         if is_url and value and value.startswith("http"):
             btn = Gtk.LinkButton(uri=value)
             btn.set_label(value)
@@ -174,20 +224,59 @@ class DetailMixin:
                 self._info_row("Update to", pkg.update_label)
             if pkg.installed_size:
                 self._info_row("On disk", pkg.installed_size)
+            if pkg.install_date:
+                self._info_row(
+                    "Install date",
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(pkg.install_date)),
+                )
         else:
             self._info_row("Available", pkg.new_version)
+        if pkg.is_pacman_family:
+            self._info_row(
+                "Install reason",
+                "Installed as a dependency" if pkg.is_dep else "Explicitly installed",
+            )
         if pkg.license:
             self._info_row("License", pkg.license)
         if pkg.url:
             self._info_row("URL", pkg.url, is_url=True)
         if pkg.depends:
             self._info_row("Depends", pkg.depends)
-        if pkg.is_dep:
-            note = Gtk.Label(label="ⓘ Installed as a dependency")
+        if pkg.optdepends:
+            self._info_row("Optional deps", pkg.optdepends)
+        if pkg.is_pacman_family:
+            self._info_names_row("Required by", pkg.required_by)
+            if pkg.optional_for:
+                self._info_names_row("Optional for", pkg.optional_for)
+        if pkg.provides:
+            self._info_row("Provides", pkg.provides)
+        if pkg.conflicts:
+            self._info_row("Conflicts with", pkg.conflicts)
+        if pkg.replaces:
+            self._info_row("Replaces", pkg.replaces)
+        if pkg.is_orphan:
+            note = Gtk.Label(
+                label="ⓘ Nothing needs this package any more. It is listed under Orphans."
+            )
             note.add_css_class("dim-label")
             note.set_xalign(0)
+            note.set_wrap(True)
+            note.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
             note.set_margin_top(6)
             self.d_box.append(note)
+        if pkg.is_pacman_family:
+            btn = Gtk.Button(
+                label="Mark as explicitly installed" if pkg.is_dep else "Mark as a dependency"
+            )
+            btn.set_halign(Gtk.Align.START)
+            btn.set_margin_top(6)
+            btn.set_tooltip_text(
+                "Keeps the package when unused dependencies are cleaned up"
+                if pkg.is_dep
+                else "Lets it be listed as an orphan once nothing needs it"
+            )
+            btn.connect("clicked", lambda _: self._set_install_reason(pkg, not pkg.is_dep))
+            self.d_box.append(btn)
         if not pkg.installed:
             btn = Gtk.Button(label="Install")
             btn.add_css_class("suggested-action")

@@ -22,6 +22,7 @@ from ..system.apply_plan import (
     build_runner,
     group_selection,
     progress_verb,
+    reason_command,
     unsafe_packages,
 )
 from ..system.aur import aur_info
@@ -149,6 +150,47 @@ _VER_OP_RE = re.compile(r"[<>=].*$")
 
 class ApplyMixin:
     """Installing, updating and removing: confirmation, review, terminal."""
+
+    # (package, as_dep) while an install-reason change is running, else None
+    _reason_change: tuple | None = None
+
+    def _set_install_reason(self, pkg: Package, as_dep: bool):
+        """Mark an installed pacman/AUR package as a dependency or as explicitly installed."""
+        if self.update_spinner.get_spinning():
+            self._show_toast("Another action is still running.")
+            return
+        cmd = reason_command(pkg.name, as_dep)
+        if cmd is None:
+            self._show_toast(f"Skipped a package with an unsafe name: {pkg.name[:60]!r}")
+            return
+        self._show_apply_progress("Marking", 1)
+        self._reason_change = (pkg, as_dep)  # after _show_apply_progress, which clears it
+        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+
+    def _finish_reason_change(self, pkg: Package, as_dep: bool, status: int):
+        if status != 0:
+            detail = self._last_error_snippet()
+            self.update_status_lbl.set_text("The change was not made.")
+            self._show_toast(
+                f"Action failed: {detail}" if detail else f"Action failed (exit code {status})",
+                timeout=0,
+                button_label="View log",
+                button_cb=self._reveal_update_log,
+            )
+            return
+        pkg.is_dep = as_dep
+        # Whatever it was queued for (an uninstall from Select all, say) no longer applies
+        pkg.checked = False
+        pkg.marked_remove = False
+        msg = f"{pkg.name} is now marked as {'a dependency' if as_dep else 'explicitly installed'}."
+        self.footer.set_text(msg)
+        self._hide_update_panel()
+        self._populate_list()  # the filters (Explicit, Orphans) and the dep tag follow
+        if self._is_selected(pkg):
+            if any(p is pkg for p in self.filtered):
+                self._render_detail()
+            else:  # it left this list (Orphans -> Explicit): nothing stays selected
+                self._clear_detail()
 
     def _pkg_conflicts(self, pkg: Package) -> set:
         """Bare package names this package declares in Conflicts=."""
@@ -669,6 +711,7 @@ class ApplyMixin:
         self._start_runner(runner, uses_aur=bool(groups.aur))
 
     def _show_apply_progress(self, verb: str, count: int):
+        self._reason_change = None  # a new action starts: nothing is left over from an old one
         self.apply_btn.set_sensitive(False)
         self.update_spinner.start()
         self.update_close_btn.set_sensitive(False)
@@ -823,6 +866,10 @@ class ApplyMixin:
         if askpass_dir:
             shutil.rmtree(askpass_dir, ignore_errors=True)
             self._askpass_dir = None
+        change, self._reason_change = self._reason_change, None
+        if change is not None:  # only a flag was changed: no package list reload needed
+            self._finish_reason_change(change[0], change[1], status)
+            return False
         ok = status == 0
         msg = (
             "Update finished — refreshing package list…"
