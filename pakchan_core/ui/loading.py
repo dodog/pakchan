@@ -141,7 +141,23 @@ class LoadingMixin:
                 refresh_mappings_bg()
             refresh_aur_meta_bg()
             self._start_update_check()
+            self._announce_refresh_result()
         return False
+
+    def _announce_refresh_result(self):
+        """After "Refresh databases": what the new package lists show is waiting."""
+        if not self._announce_refresh:
+            return
+        self._announce_refresh = False
+        n = sum(1 for p in self.all_packages if p.has_update)
+        if n:
+            self._show_toast(
+                f"Databases refreshed — {n} update{'s' if n != 1 else ''} waiting.",
+                button_label="Show updates",
+                button_cb=lambda *_a: self._on_filter(None, "updates"),
+            )
+        else:
+            self._show_toast("Databases refreshed — nothing to update.")
 
     def _start_update_check(self):
         """Update info from local data; online check (mirrors, AUR, Flathub) runs in the background and refines it."""

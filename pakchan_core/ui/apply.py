@@ -154,6 +154,12 @@ class ApplyMixin:
     # (package, as_dep) while an install-reason change is running, else None
     _reason_change: tuple | None = None
 
+    _run_done = None
+
+    _file_tmp_dir: str | None = None
+
+    _failure_hint_possible = False
+
     def _set_install_reason(self, pkg: Package, as_dep: bool):
         """Mark an installed pacman/AUR package as a dependency or as explicitly installed."""
         if self.update_spinner.get_spinning():
@@ -708,15 +714,21 @@ class ApplyMixin:
             return
         runner = build_runner(cmds, askpass_env_prefix(askpass_path, bool(groups.aur)))
         self._show_apply_progress(progress_verb(groups), len(sel))
+        self._failure_hint_possible = any(
+            not p.installed and p.repo in ("pacman", "aur") for p in sel
+        )
         self._start_runner(runner, uses_aur=bool(groups.aur))
 
-    def _show_apply_progress(self, verb: str, count: int):
+    def _show_apply_progress(self, verb: str, count: int, text: str | None = None):
         self._reason_change = None  # a new action starts: nothing is left over from an old one
+        self._run_done = None
+        self._failure_hint_possible = False
         self.apply_btn.set_sensitive(False)
         self.update_spinner.start()
         self.update_close_btn.set_sensitive(False)
-        self.update_status_lbl.set_text(f"{verb} {count} package(s)…")
-        self.footer.set_text(f"{verb} {count} package(s)…")
+        text = text or f"{verb} {count} package(s)…"
+        self.update_status_lbl.set_text(text)
+        self.footer.set_text(text)
         self.update_revealer.set_reveal_child(True)
 
     def _start_runner(self, runner: str, uses_aur: bool):
@@ -866,9 +878,16 @@ class ApplyMixin:
         if askpass_dir:
             shutil.rmtree(askpass_dir, ignore_errors=True)
             self._askpass_dir = None
+        if self._file_tmp_dir:  # the private copy of a package file that was just installed
+            shutil.rmtree(self._file_tmp_dir, ignore_errors=True)
+            self._file_tmp_dir = None
         change, self._reason_change = self._reason_change, None
         if change is not None:  # only a flag was changed: no package list reload needed
             self._finish_reason_change(change[0], change[1], status)
+            return False
+        done, self._run_done = self._run_done, None
+        if done is not None:  # the action decides what happens next
+            done(status)
             return False
         ok = status == 0
         msg = (
@@ -880,14 +899,45 @@ class ApplyMixin:
         self.update_status_lbl.set_text(msg)
         self.footer.set_text(msg)
         if not ok:
-            # A toast survives the status label getting overwritten
             detail = self._last_error_snippet()
-            toast_msg = (
-                f"Action failed: {detail}" if detail else f"Action failed (exit code {status})"
-            )
-            self._show_toast(
-                toast_msg, timeout=0, button_label="View log", button_cb=self._reveal_update_log
-            )
+            if self._failure_hint_possible and self._local_db_has_pending():
+                self._explain_pending_failure(detail)
+            else:
+                # A toast survives the status label getting overwritten
+                toast_msg = (
+                    f"Action failed: {detail}" if detail else f"Action failed (exit code {status})"
+                )
+                self._show_toast(
+                    toast_msg,
+                    timeout=0,
+                    button_label="View log",
+                    button_cb=self._reveal_update_log,
+                )
         # Re-read real package state instead of trusting stale UI flags
         self._load_packages()
         return False
+
+    def _explain_pending_failure(self, detail: str):
+        """An installation failed while updates are waiting: say what that usually means."""
+        body = (
+            "Updates are waiting for your system, and the package you chose probably needs "
+            "newer packages than your system has. Installing it on its own would leave the "
+            "system partly upgraded, so it was refused. Update the system first, then try again."
+        )
+        if detail:
+            body += f"\n\nLast message: {detail}"
+        dlg = Adw.AlertDialog(heading="The installation failed", body=body)
+        dlg.add_response("close", "Close")
+        dlg.add_response("log", "View log")
+        dlg.add_response("updates", "Show updates")
+        dlg.set_response_appearance("updates", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("updates")
+        dlg.set_close_response("close")
+        dlg.connect("response", self._on_failure_hint_response)
+        dlg.present(self)
+
+    def _on_failure_hint_response(self, _dlg, response: str):
+        if response == "log":
+            self._reveal_update_log()
+        elif response == "updates":
+            self._on_filter(None, "updates")
