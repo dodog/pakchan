@@ -85,6 +85,11 @@ check(
         "depends": "bar>=1, baz",
         "size": "2048",
         "reason": "1",
+        "installdate": "",
+        "optdepends": "",
+        "provides": "",
+        "conflicts": "",
+        "replaces": "",
     },
 )
 check(
@@ -98,6 +103,11 @@ check(
         "depends": "",
         "size": "",
         "reason": "0",
+        "installdate": "",
+        "optdepends": "",
+        "provides": "",
+        "conflicts": "",
+        "replaces": "",
     },
 )
 check(
@@ -106,6 +116,61 @@ check(
 )
 pk.PACMAN_LOCAL = folder / "nowhere"
 check("local db: no database folder -> nothing", pk.read_local_db() == {})
+
+# ---- the extra fields of the local database
+local2 = folder / "local2"
+(local2 / "full-2.0-1").mkdir(parents=True)
+(local2 / "full-2.0-1" / "desc").write_text(
+    "%NAME%\nfull\n\n%VERSION%\n2.0-1\n\n%INSTALLDATE%\n1700000000\n\n%DEPENDS%\nglibc\n\n"
+    "%OPTDEPENDS%\nbash: for scripts, and more\nzsh\n\n%PROVIDES%\nlibfull.so=2-64\nfull-api=2\n\n"
+    "%CONFLICTS%\nfull-git\n\n%REPLACES%\nold-full\n"
+)
+pk.PACMAN_LOCAL = local2
+full_db = pk.read_local_db()["full"]
+check(
+    "local db: install date, optional dependencies (one per line), provides, conflicts, replaces",
+    full_db["installdate"] == "1700000000"
+    and full_db["optdepends"] == "bash: for scripts, and more\nzsh"
+    and full_db["provides"] == "libfull.so=2-64, full-api=2"
+    and full_db["conflicts"] == "full-git"
+    and full_db["replaces"] == "old-full",
+)
+
+# ---- who needs whom
+
+
+def entry(depends="", optdepends="", provides=""):
+    return {"depends": depends, "optdepends": optdepends, "provides": provides}
+
+
+rdb = {
+    "glibc": entry(),
+    "readline": entry("glibc"),
+    "bash": entry("glibc>=2.38, readline", provides="sh"),
+    "libfoo": entry(provides="libfoo.so=1-64"),
+    "zsh": entry("glibc"),
+    "app": entry("sh, libfoo.so=1-64", "zsh: a nicer shell, if you like\nbash-completion"),
+    "selfish": entry("selfish-lib", provides="selfish-lib"),
+    "lonely": entry(),
+}
+required, optional = pk.reverse_deps(rdb)
+check(
+    "who needs whom: dependencies, sorted, with version limits ignored",
+    required["glibc"] == ["bash", "readline", "zsh"] and required["readline"] == ["bash"],
+)
+check(
+    "who needs whom: a dependency met by a `provides` counts for the providing package",
+    required["bash"] == ["app"] and required["libfoo"] == ["app"],
+)
+check(
+    "who needs whom: optional dependencies are kept apart, the description is ignored",
+    optional == {"zsh": ["app"]} and "zsh" not in required,
+)
+check(
+    "who needs whom: a package never needs itself, and an unneeded one is in neither list",
+    "selfish" not in required and "lonely" not in required and "lonely" not in optional,
+)
+check("who needs whom: an empty database gives empty answers", pk.reverse_deps({}) == ({}, {}))
 
 # ---- the sync databases
 sync = folder / "sync"
