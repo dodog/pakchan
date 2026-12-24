@@ -169,7 +169,12 @@ class PakchanApp(Adw.Application):
             token = self.tray.take_token() if self.tray is not None else ""
             activate_with_token(self, token, self.activate)
 
-    def quit_app(self):
+    def quit_app(self, force: bool = False):
+        """Quit for real (Ctrl+Q, the tray's Quit). While packages are being changed it asks first;
+        force means it was asked and the answer was "Quit Anyway"."""
+        if not force and self.win is not None and self.win.action_running:
+            self.win.ask_quit_while_busy()
+            return
         if self.win is not None:
             self.win._save_window_state()
         if self.tray is not None:
@@ -217,13 +222,16 @@ class PakchanWindow(
         ):  # no tray to go to right now: just close
             self.set_visible(False)  # keep running in the tray
             return True
+        if self.action_running and not self._quit_confirmed:
+            self.ask_quit_while_busy()  # closing now ends the app, and the action with it
+            return True
         return False
 
-    def _quit(self):
+    def _quit(self, force: bool = False):
         """Ctrl+Q: really quit, even when closing the window would only hide it in the tray."""
         app = self.get_application()
         if hasattr(app, "quit_app"):
-            app.quit_app()
+            app.quit_app(force)
         else:
             self.close()
 
