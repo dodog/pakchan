@@ -358,17 +358,60 @@ URLS = {
     "https://gitlab.gnome.org/GNOME/gcr": ("gitlab", "gitlab.gnome.org", "GNOME/gcr"),
     "https://invent.kde.org/system/dolphin": ("gitlab", "invent.kde.org", "system/dolphin"),
     "https://codeberg.org/owner/foo": ("forgejo", "codeberg.org", "owner/foo"),
-    "https://gitlab.com/grp/sub/foo": (
+    "https://gitlab.com/grp/sub/foo": ("gitlab", "gitlab.com", "grp/sub/foo"),  # subgroups
+    "https://gitlab.gnome.org/World/Phosh/phosh": (
+        "gitlab",
+        "gitlab.gnome.org",
+        "World/Phosh/phosh",
+    ),
+    "https://gitlab.com/grp/foo/-/issues": ("gitlab", "gitlab.com", "grp/foo"),
+    "https://gitlab.com/grp/sub/foo/-/tags/v1": ("gitlab", "gitlab.com", "grp/sub/foo"),
+    "https://gitlab.com/grp/foo/issues": ("gitlab", "gitlab.com", "grp/foo"),  # old-style link
+    "https://gitlab.com/grp/foo/tags/v1.0": ("gitlab", "gitlab.com", "grp/foo"),
+    "https://gitlab.com/grp/foo.git": ("gitlab", "gitlab.com", "grp/foo"),
+    # Page names count as whole path segments only: these are projects, not pages
+    "https://gitlab.com/rawtherapee/rawtherapee": (
         "gitlab",
         "gitlab.com",
-        "grp/sub",
-    ),  # known limit: first two path parts
+        "rawtherapee/rawtherapee",
+    ),
+    "https://gitlab.com/grp/sub/rawstudio": ("gitlab", "gitlab.com", "grp/sub/rawstudio"),
+    "https://gitlab.com/grp/treesitter-foo": ("gitlab", "gitlab.com", "grp/treesitter-foo"),
+    "https://gitlab.com/grp/tree": ("gitlab", "gitlab.com", "grp/tree"),  # a project named tree
+    "https://gitlab.com/grp": None,
     "https://foo.example/": None,
     "https://github.com/owner": None,
     "": None,
 }
 for url, expected in URLS.items():
     check(f"_repo_from_url({url!r})", pk._repo_from_url(url) == expected)
+
+# The homepage scan: links into a repository, however deep, lead to the repository itself
+# (it used to cut at the text "/raw", "/tree", "/tags" anywhere in the link: a project whose
+# name starts like that became its group, or the host alone)
+SCAN_PAGES = {
+    "https://gitlab.com/rawtherapee/rawtherapee/-/issues": (
+        "gitlab",
+        "gitlab.com",
+        "rawtherapee/rawtherapee",
+    ),
+    "https://gitlab.com/grp/sub/rawstudio": ("gitlab", "gitlab.com", "grp/sub/rawstudio"),
+    "https://gitlab.gnome.org/World/Phosh/phosh/-/releases": (
+        "gitlab",
+        "gitlab.gnome.org",
+        "World/Phosh/phosh",
+    ),
+    "https://gitlab.com/grp/foo/issues": ("gitlab", "gitlab.com", "grp/foo"),
+    "https://gitlab.com/grp": None,  # only a group: not a repository
+}
+real_http_get = pk.http_get
+for link, expected in SCAN_PAGES.items():
+    pk.http_get = lambda url, timeout=8, link=link: f'<a href="{link}">source</a>'
+    check(
+        f"homepage scan: {link} -> {expected}",
+        pk._find_repo_link_in_page("https://foo.example/") == expected,
+    )
+pk.http_get = real_http_get
 check(
     "_repo_where: github / other",
     pk._repo_where(("github", "o/r")) == "o/r"

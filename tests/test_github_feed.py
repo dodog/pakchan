@@ -162,6 +162,35 @@ check(
     },
 )
 
+# ---- only pre-releases: the feed is downloaded once and its entries are reused
+# (it used to be downloaded again, for the same data, after the API had nothing either)
+PRE_ONLY = feed(
+    entry("v2.0.0-rc1", NOTES, "2026-03-02T10:00:00Z"),
+    entry("v2.0.0-beta2", NOTES, "2026-02-02T10:00:00Z"),
+)
+result, calls, trace = lookup(PRE_ONLY, [])
+check(
+    "only pre-releases: they are shown, newest first, rather than nothing",
+    result is not None
+    and [v["version"] for v in result["versions"]] == ["2.0.0-rc1", "2.0.0-beta2"]
+    and result["source"] == "GitHub Releases — o/r"
+    and "_feed_full" not in result,
+)
+check(
+    "only pre-releases: the feed is downloaded once, not twice",
+    [kind for kind, _url in calls].count("feed") == 1,
+)
+
+# ---- the tags fallback is sorted: GitHub documents no order for that list
+pk.http_get = lambda url, timeout=14: None
+answers = iter([[], [{"name": "v0.9"}, {"name": "v1.10"}, {"name": "v2.0-rc1"}, {"name": "v1.9"}]])
+pk.http_get_json = lambda url, timeout=14: next(answers)
+result = pk.github_releases("o/r", "r")
+check(
+    "tags fallback: newest version first (1.10 above 1.9), a pre-release left out",
+    [v["version"] for v in result["versions"]] == ["1.10", "1.9", "0.9"],
+)
+
 # ---- the whole lookup while api.github.com is paused after a rate limit
 folder = tempfile.mkdtemp()
 pk.CHANGELOG_DB, pk.CACHE_DIR = pk.Path(folder) / "cl.json", pk.Path(folder)

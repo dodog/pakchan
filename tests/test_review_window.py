@@ -96,6 +96,29 @@ check(
     == [("The security check could not be run.", "note")],
 )
 
+# The step that runs the check must leave `findings` behind when it crashes, or the line above
+# can never be shown (security_lines skips a review that has no "findings" key).
+_real_scan_package = pk.scan_package
+
+
+def _boom(files):
+    raise ValueError("a bug in the check")
+
+
+pk.scan_package = _boom
+crashed = {"name": "a"}
+pk._scan(crashed, [])
+pk.scan_package = _real_scan_package
+check(
+    "a crashed check is recorded, with an empty findings list",
+    crashed.get("scan_failed") is True and crashed.get("findings") == [],
+)
+check(
+    "... and the review window then says that it could not be run",
+    pk.security_lines([{**review("a"), **crashed}])
+    == [("The security check could not be run.", "note")],
+)
+
 # ---- What happens after the review is done ------------------------------------------------------
 
 
@@ -152,14 +175,18 @@ check("a dangerous new install opens the window and waits", w.events == [("revie
 
 w = done(review("nomnum", error="git clone failed", **new))
 check(
-    "a new install that could not be checked says so and still goes ahead",
-    w.events == [("toast", "Could not check the PKGBUILD of nomnum."), ("apply",)],
+    "a new install that could not be checked opens the review window: never a silent go-ahead",
+    w.events == [("review", ["nomnum"])],
 )
 w = done(review("nomnum", scan_failed=True, **new))
 check(
     "... also when the check itself crashed",
-    w.events[0] == ("toast", "Could not check the PKGBUILD of nomnum.")
-    and w.events[-1] == ("apply",),
+    w.events == [("review", ["nomnum"])],
+)
+w = done(review("good", **new), review("nomnum", scan_failed=True, **new))
+check(
+    "... and only the one that could not be checked is shown",
+    w.events == [("review", ["nomnum"])],
 )
 
 w = done(review("upd"))

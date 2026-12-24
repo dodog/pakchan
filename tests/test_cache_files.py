@@ -229,6 +229,27 @@ db.write_text('{"truncated": {"versions": [')
 pk.cl_db_load()
 check("cache: a half-written file is ignored", pk.CL_DB == {})
 
+# ---- entries nobody has refreshed for months are dropped when the file is read
+# (the file used to keep every package ever looked at, and was rewritten whole on each save)
+now = time.time()
+db.write_text(
+    json.dumps(
+        {
+            "pacman:fresh": {"versions": [], "_fetched_at": now - 3600},
+            "pacman:weeks": {"versions": [], "_fetched_at": now - 30 * 86400},
+            "pacman:ancient": {"versions": [], "_fetched_at": now - 200 * 86400},
+            "pacman:notime": {"versions": []},
+            "pacman:oddtime": {"versions": [], "_fetched_at": "yesterday"},
+        }
+    )
+)
+pk.cl_db_load()
+check(
+    "cache: an entry older than 90 days is dropped on load; younger ones (even stale, which are "
+    "still shown when offline) and ones with no usable time are kept",
+    sorted(pk.CL_DB) == ["pacman:fresh", "pacman:notime", "pacman:oddtime", "pacman:weeks"],
+)
+
 # ---- settings are saved the same way
 settings_dir = pk._SETTINGS_FILE.parent
 pk.set_setting("max_lines", 7)

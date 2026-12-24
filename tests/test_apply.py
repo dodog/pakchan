@@ -281,6 +281,9 @@ def window(early=(), askpass="/tmp/pakchan-askpass/ask.sh"):
         def _on_vte_spawned(self, *a):
             pass
 
+        def get_application(self):
+            return None  # no session to ask about logging out or suspending
+
         def _run_update_pty_fallback(self, runner):
             events.append(("fallback", runner))
 

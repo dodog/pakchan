@@ -139,10 +139,19 @@ CASES = [  # (what happens, arguments, kind of result, requests made)
         "GitLab project in a subgroup",
         {
             "url": "https://gitlab.com/grp/sub/foo",
-            "forges": {("gitlab", "gitlab.com", "grp/sub"): hit("gl")},
+            "forges": {("gitlab", "gitlab.com", "grp/sub/foo"): hit("gl")},
         },
         "stub gl",
-        ["gitlab gitlab.com grp/sub 1.2.3-1"],
+        ["gitlab gitlab.com grp/sub/foo 1.2.3-1"],
+    ),
+    (
+        "GitLab project in a subgroup, linked to an old-style page of it",
+        {
+            "url": "https://gitlab.com/grp/sub/foo/issues",
+            "forges": {("gitlab", "gitlab.com", "grp/sub/foo"): hit("gl")},
+        },
+        "stub gl",
+        ["gitlab gitlab.com grp/sub/foo 1.2.3-1"],
     ),
     ("GitLab URL without data: a link", {"pkg": "gcr", "url": GCR}, "link", [GCR_CALL]),
     (

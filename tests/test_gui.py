@@ -5,6 +5,7 @@ Nothing real is touched: package loading, update checks and downloads are switch
 network is not used, and `pacman`/`vercmp`/`yay` are fake scripts."""
 
 import os
+import subprocess
 import tempfile
 import threading
 import time
@@ -15,7 +16,7 @@ from pathlib import Path
 from helpers import Checks, load_pakchan
 
 pk = load_pakchan()
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 check = Checks()
 folder = tempfile.mkdtemp()
@@ -814,13 +815,13 @@ def run_checks(app):
     dep.required_by = []
     window._render_detail()
     count = len(started)
-    window.update_spinner.start()
+    window._action_started()
     window._set_install_reason(dep, False)
     check(
         "install reason: nothing starts while another action is running",
         len(started) == count and window._reason_change is None,
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     del window._start_runner
     window.current_tab = "changelog"
     window.current_filter = "installed"
@@ -835,10 +836,10 @@ def run_checks(app):
         "install file: pacman -U with the quoted path runs in the panel",
         len(ran) == 1
         and "pacman -U --noconfirm -- '/tmp/my pkg/foo-1-1-x86_64.pkg.tar.zst'" in ran[0]
-        and window.update_spinner.get_spinning()
+        and window.action_running
         and "Installing foo-1-1-x86_64.pkg.tar.zst" in window.update_status_lbl.get_text(),
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     window._install_file("/tmp/notes.txt")
     window._install_file("/tmp/foo-1-1-x86_64.pkg.tar.zst", "cancel")
     check(
@@ -864,14 +865,14 @@ def run_checks(app):
         "drop: a file that is not a package file is refused with a message",
         window._on_file_drop(None, Dropped("/tmp/photo.png"), 0, 0) is False and len(toasts) == 1,
     )
-    window.update_spinner.start()
+    window._action_started()
     toasts.clear()
     window._offer_file_install("/tmp/foo-1-1-x86_64.pkg.tar.zst")
     check(
         "install file: nothing starts while another action runs",
         toasts == ["Another action is still running."] and not window._file_check_busy,
     )
-    window.update_spinner.stop()
+    window._action_stopped()
 
     real_aur_refresh = pk.refresh_aur_meta_now
     aur_calls = []
@@ -886,7 +887,7 @@ def run_checks(app):
         len(ran) == 2
         and "pacman -Sy" in ran[1]
         and window._run_done is not None
-        and window.update_spinner.get_spinning(),
+        and window.action_running,
     )
     window._update_finished(0)
     pump(0.5)
@@ -895,7 +896,7 @@ def run_checks(app):
         aur_calls == [True]
         and loads == [1]
         and window._announce_refresh
-        and not window.update_spinner.get_spinning()
+        and not window.action_running
         and window._run_done is None,
     )
     window._announce_refresh = False
@@ -1003,15 +1004,15 @@ def run_checks(app):
         len(ran) == count + 1
         and "flatpak install -y --user --from '/tmp/x y/app.flatpakref'" in ran[-1]
         and "pkexec" not in ran[-1]
-        and window.update_spinner.get_spinning(),
+        and window.action_running,
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     window._install_flatpak_file("/tmp/a.flatpak", "bundle", "system")
     check(
         "flatpak file: a bundle is installed with --bundle",
         "flatpak install -y --system --bundle /tmp/a.flatpak" in ran[-1],
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     count = len(ran)
     window._install_flatpak_file("/tmp/a.txt", "ref", "user")
     check(
@@ -1030,13 +1031,13 @@ def run_checks(app):
         "flatpak file: the answer in the dialog decides the installation",
         "--system --from" in ran[-1],
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     window._on_flatpak_file_response("install", "/tmp/a.flatpakref", "ref", "user")
     check(
         "flatpak file: a saved preference is used when the dialog does not ask",
         "--user --from" in ran[-1],
     )
-    window.update_spinner.stop()
+    window._action_stopped()
 
     offered = []
     window._offer_flatpak_file = lambda path, kind: offered.append((path, kind))
@@ -1144,10 +1145,335 @@ def run_checks(app):
         and ran[-1].index("--asdeps") < ran[-1].index("pacman -S --noconfirm app")
         and window._provider_extras == (),
     )
-    window.update_spinner.stop()
+    window._action_stopped()
     window._do_apply([prov_app])
     check("apply: with nothing picked there is no extra command", "--asdeps" not in ran[-1])
-    window.update_spinner.stop()
+    window._action_stopped()
+
+    # ---- Quitting while packages are being changed
+    window._save_window_state = lambda *a: False  # the test must not write the real settings
+
+    class FakeSession:
+        """What the application offers for "do not log out or suspend now"."""
+
+        def __init__(self):
+            self.calls = []
+
+        def inhibit(self, win, flags, reason):
+            self.calls.append(("inhibit", flags, reason))
+            return 42
+
+        def uninhibit(self, cookie):
+            self.calls.append(("uninhibit", cookie))
+
+    real_get_application = window.get_application
+    session = FakeSession()
+    window.get_application = lambda: session
+    window._action_started()
+    window._action_started()  # as in a refresh: the AUR step starts right after the pacman one
+    no_logout_or_suspend = Gtk.ApplicationInhibitFlags.LOGOUT | Gtk.ApplicationInhibitFlags.SUSPEND
+    check(
+        "busy: the session is asked, once, not to log out or suspend",
+        [c[0] for c in session.calls] == ["inhibit"]
+        and session.calls[0][1] == no_logout_or_suspend
+        and window.action_running,
+    )
+    window._action_stopped()
+    window._action_stopped()
+    check(
+        "busy: ... and told once when the action is over",
+        session.calls[1:] == [("uninhibit", 42)] and not window.action_running,
+    )
+    window.get_application = real_get_application
+
+    asked_to_wait = []
+    real_ask = window.ask_quit_while_busy
+    window.ask_quit_while_busy = lambda: asked_to_wait.append(1)
+    window.action_running = True
+    check(
+        "close: while an action runs the window stays open and the user is asked",
+        window._on_close_request() is True and asked_to_wait == [1],
+    )
+    window.action_running = False
+    check(
+        "close: when nothing runs the window closes as usual",
+        window._on_close_request() is False and asked_to_wait == [1],
+    )
+    window.action_running, window._quit_confirmed = True, True
+    check(
+        "close: after Quit Anyway it closes, even though the action still runs",
+        window._on_close_request() is False,
+    )
+    window.action_running = window._quit_confirmed = False
+    window.ask_quit_while_busy = real_ask
+
+    class QuitApp:
+        def quit_app(self, force=False):
+            seen.append(force)
+
+    seen = []
+    window.get_application = lambda: QuitApp()
+    window._quit()
+    window._quit(force=True)
+    check(
+        "Ctrl+Q goes through the application's quit, which asks while busy", seen == [False, True]
+    )
+    window.get_application = real_get_application
+
+    FakeDialog.last = None
+    window.action_running = True
+    window.ask_quit_while_busy()
+    dialog = FakeDialog.last
+    check(
+        "quit dialog: waiting is the default, quitting is the marked (red) answer",
+        dialog is not None
+        and dialog.responses == ["wait", "quit"]
+        and dialog.default == dialog.close == "wait"
+        and dialog.appearance["quit"] == Adw.ResponseAppearance.DESTRUCTIVE,
+    )
+    FakeDialog.last = None
+    window.ask_quit_while_busy()  # Ctrl+Q pressed again: no second dialog on top of the first
+    check("quit dialog: asking again does not open another one", FakeDialog.last is None)
+    quit_calls = []
+    window._quit = lambda force=False: quit_calls.append(force)
+    dialog.handler(dialog, "wait")
+    check(
+        "quit dialog: Keep Waiting changes nothing",
+        quit_calls == [] and not window._quit_confirmed and not window._quit_dialog_open,
+    )
+    window.ask_quit_while_busy()
+    dialog = FakeDialog.last
+    dialog.handler(dialog, "quit")
+    check(
+        "quit dialog: Quit Anyway quits for real", quit_calls == [True] and window._quit_confirmed
+    )
+    del window._quit
+    window._quit_confirmed = window.action_running = False
+
+    class FakeWin:
+        def __init__(self, busy):
+            self.action_running, self.asked, self.saved = busy, 0, 0
+
+        def ask_quit_while_busy(self):
+            self.asked += 1
+
+        def _save_window_state(self):
+            self.saved += 1
+
+    class FakeApp:
+        tray = None
+        quit_called = False
+
+        def __init__(self, win):
+            self.win = win
+
+        def quit(self):
+            self.quit_called = True
+
+    busy_app = FakeApp(FakeWin(True))
+    pk.PakchanApp.quit_app(busy_app)
+    check(
+        "app quit (Ctrl+Q, the tray): while an action runs it asks and does not quit",
+        busy_app.win.asked == 1 and not busy_app.quit_called and busy_app.win.saved == 0,
+    )
+    pk.PakchanApp.quit_app(busy_app, True)
+    check(
+        "app quit: ... and it quits when the answer was Quit Anyway",
+        busy_app.quit_called and busy_app.win.saved == 1,
+    )
+    idle_app = FakeApp(FakeWin(False))
+    pk.PakchanApp.quit_app(idle_app)
+    check(
+        "app quit: with nothing running it quits at once",
+        idle_app.quit_called and idle_app.win.asked == 0,
+    )
+    no_window = FakeApp(None)
+    pk.PakchanApp.quit_app(no_window)
+    check("app quit: with no window it quits at once", no_window.quit_called)
+
+    # ---- The private copy of a package file does not stay behind when the install cannot start
+    for label, start in (
+        (
+            "package file",
+            lambda d: window._install_file(os.path.join(d, "foo-1-1-x86_64.pkg.tar.zst")),
+        ),
+        (
+            "flatpak file",
+            lambda d: window._install_flatpak_file(os.path.join(d, "a.flatpakref"), "ref", "user"),
+        ),
+    ):
+        leftover = tempfile.mkdtemp(prefix="pakchan-pkg-")
+        window._file_tmp_dir = leftover
+        window._action_started()
+        start(leftover)
+        check(
+            f"install {label}: while another action runs, its private copy is removed",
+            not os.path.exists(leftover) and window._file_tmp_dir is None,
+        )
+        window._action_stopped()
+
+    # ---- AUR installs run without a terminal and their output is read line by line. A byte that
+    # is not valid UTF-8 in a build log used to end the reader with an error: the action was then
+    # reported as failed (status -1) while the build was still running.
+    finished = []
+    window._update_finished = lambda status: finished.append(status)
+    window._run_update_pty_fallback("printf 'caf\\351 ok\\n'; echo second line; exit 0")
+    end = time.time() + 20
+    while not finished and time.time() < end:
+        pump(0.1)
+    pump(0.2)
+    buffer = window.update_textview.get_buffer()
+    output = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True)
+    check(
+        "run without a terminal: a byte that is not UTF-8 neither fails the run nor loses lines",
+        finished == [0] and "caf" in output and "second line" in output,
+    )
+    del window._update_finished
+
+    # ---- The folders an action makes (the askpass script, the copy of a package file) are removed
+    # when the action cannot start, not only when it ends: these paths used to leave them behind.
+    def made_folders():
+        return tempfile.mkdtemp(), tempfile.mkdtemp()
+
+    real_popen = subprocess.Popen
+
+    def no_popen(*args, **kwargs):
+        raise OSError("cannot start")
+
+    subprocess.Popen = no_popen
+    window._askpass_dir, window._file_tmp_dir = folders = made_folders()
+    window._action_started()
+    window._run_update_pty_fallback("true")
+    subprocess.Popen = real_popen
+    check(
+        "start failed (no terminal): both folders are removed and the action is over",
+        not any(os.path.exists(d) for d in folders)
+        and window._askpass_dir is None
+        and not window.action_running,
+    )
+    window._askpass_dir, window._file_tmp_dir = folders = made_folders()
+    window._action_started()
+    window._on_vte_spawned(None, 0, "no terminal")
+    check(
+        "start failed (embedded terminal): both folders are removed and the action is over",
+        not any(os.path.exists(d) for d in folders) and not window.action_running,
+    )
+
+    aur_pkg = P(
+        name="somepkg", version="", new_version="1", description="", repo="aur", installed=False
+    )
+    real_build_commands = pk.build_commands
+    pk.build_commands = lambda *args, **kwargs: []  # nothing to run
+    before = set(Path(tempfile.gettempdir()).glob("pakchan-askpass-*"))
+    window._do_apply([aur_pkg])
+    pk.build_commands = real_build_commands
+    check(
+        "nothing to run: the askpass folder made for it is removed again",
+        set(Path(tempfile.gettempdir()).glob("pakchan-askpass-*")) == before
+        and window._askpass_dir is None
+        and not window.action_running,
+    )
+
+    # ---- Opening a file with Pakchan ("pakchan file.flatpak", "Open With" in the file manager)
+    offered = []
+    window._offer_file_install = lambda path: offered.append(path)
+    toasts.clear()
+    pkg_file = "/tmp/foo-1-1-x86_64.pkg.tar.zst"
+    window._packages_loaded = False
+    window.open_file(pkg_file)
+    check(
+        "open file: before the package list has loaded it is kept, not offered yet",
+        offered == [] and window._pending_file == pkg_file,
+    )
+    saved_state = (
+        window.all_packages,
+        window.pacman_sync_full,
+        window._available_cache,
+        window.search_extra_results,
+    )
+    window._on_loaded([], {}, True)  # the list has loaded (here: with nothing in it)
+    (
+        window.all_packages,
+        window.pacman_sync_full,
+        window._available_cache,
+        window.search_extra_results,
+    ) = saved_state
+    window.sync_banner.set_revealed(False)
+    check(
+        "open file: ... and offered as soon as the list has loaded",
+        offered == [pkg_file] and window._pending_file is None and window._packages_loaded,
+    )
+    offered.clear()
+    window.open_file("/tmp/app.flatpak")
+    check(
+        "open file: once loaded it is offered at once (a Flatpak bundle too)",
+        offered == ["/tmp/app.flatpak"] and window._pending_file is None,
+    )
+    offered.clear()
+    toasts.clear()
+    window.open_file("/tmp/notes.txt")
+    check(
+        "open file: another kind of file gives a message and nothing is offered",
+        offered == []
+        and window._pending_file is None
+        and any("Only package files" in t for t in toasts),
+    )
+    toasts.clear()
+    window.open_file(pkg_file, extra=2)
+    check(
+        "open file: with several files the first is offered and the rest are mentioned",
+        offered == [pkg_file] and any("Only one file" in t for t in toasts),
+    )
+    del window._offer_file_install
+
+    class FakeFile:
+        def __init__(self, path):
+            self.path = path
+
+        def get_path(self):
+            return self.path
+
+    class OpenWin:
+        def __init__(self):
+            self.calls = []
+
+        def present(self):
+            self.calls.append("present")
+
+        def open_file(self, path, extra=0):
+            self.calls.append(("open", path, extra))
+
+    class OpenApp:
+        def __init__(self, win=None):
+            self.win, self.activated = win, 0
+
+        def on_activate(self, app):  # what the real one does: make the window
+            self.activated += 1
+            self.win = OpenWin()
+
+    running = OpenApp(OpenWin())
+    two_files = [FakeFile("/a.flatpak"), FakeFile("/b.flatpak"), FakeFile(None)]
+    pk.PakchanApp._on_open(running, None, two_files, 3, "")
+    check(
+        "app open: a running app raises its window and opens the first file, the rest counted",
+        running.activated == 0 and running.win.calls == ["present", ("open", "/a.flatpak", 1)],
+    )
+    fresh = OpenApp()
+    pk.PakchanApp._on_open(fresh, None, [FakeFile("/a.flatpak")], 1, "")
+    check(
+        "app open: when not running yet, the window is made first",
+        fresh.activated == 1 and fresh.win.calls == ["present", ("open", "/a.flatpak", 0)],
+    )
+    no_path = OpenApp(OpenWin())
+    pk.PakchanApp._on_open(no_path, None, [FakeFile(None)], 1, "")
+    check(
+        "app open: a file with no local path only raises the window",
+        no_path.win.calls == ["present"],
+    )
+    check(
+        "app: it asks to be given files (HANDLES_OPEN), or the launcher's %F would do nothing",
+        bool(pk.PakchanApp().get_flags() & Gio.ApplicationFlags.HANDLES_OPEN),
+    )
 
     shown = []
     window._show_confirm = lambda sel, extra, needed=None, choices=None: shown.append(choices)
@@ -1337,6 +1663,41 @@ def run_checks(app):
     check(
         "Files tab: an installed AUR package reads its file list like a repo package",
         "Reading file list…" in labels() and "File list not available." not in labels(),
+    )
+    window._files_done(aur_installed, ["/usr/bin/yay", "/usr/share/yay/x"], 5)
+    check(
+        "Files tab: a long list says how many files are not shown",
+        "/usr/bin/yay" in labels() and "… and 5 more files" in labels(),
+    )
+    window._files_done(aur_installed, ["/usr/bin/yay"], 1)
+    check("Files tab: ... in the singular too", "… and 1 more file" in labels())
+    window._files_done(aur_installed, ["/usr/bin/yay"], 0)
+    check(
+        "Files tab: a complete list says nothing about more",
+        not any(text.startswith("… and") for text in labels()),
+    )
+
+    # ---- Info tab: only real http(s) addresses become links
+    link_pkg = P(
+        name="linky",
+        version="1",
+        new_version="",
+        description="",
+        repo="pacman",
+        installed=True,
+        url="https://example.org/linky",
+    )
+    window.selected_pkg, window.current_tab = link_pkg, "info"
+    window._render_detail()
+    check(
+        "Info tab: an https address is shown as a link",
+        any(isinstance(w, Gtk.LinkButton) for w in walk(window.d_box)),
+    )
+    link_pkg.url = "httpfoo://example.org/linky"  # starts with "http", is not http(s)
+    window._render_detail()
+    check(
+        "Info tab: a value that merely starts with 'http' is not made a link",
+        not any(isinstance(w, Gtk.LinkButton) for w in walk(window.d_box)),
     )
     window.current_tab = "changelog"
     check(

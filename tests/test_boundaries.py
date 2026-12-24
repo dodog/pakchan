@@ -171,7 +171,31 @@ check(
 )
 check(
     'detail: ... the tab is told there are no files (so "Reading…" goes away), traceback logged',
-    glib.called("_files_done") == [(pkg, [])] and len(records.tracebacks("pakchan.detail")) == 1,
+    glib.called("_files_done") == [(pkg, [], 0)] and len(records.tracebacks("pakchan.detail")) == 1,
+)
+restore(mod, old)
+
+# -- detail: the Files tab cuts a long list, and says how many files are not shown
+glib = FakeGLib()
+listing = "\n".join(f"somepkg /usr/share/somepkg/file{i}" for i in range(85))
+old = patched(mod, GLib=glib, run=lambda cmd, timeout=30: (listing, "", 0))
+win = Window()
+win._FILES_SHOWN = mod.DetailMixin._FILES_SHOWN
+mod.DetailMixin._bg_files(win, pkg)
+(_pkg, shown_paths, not_shown) = glib.called("_files_done")[0]
+check(
+    "detail: a long file list is cut at the limit, the paths are listed without the package name",
+    len(shown_paths) == mod.DetailMixin._FILES_SHOWN
+    and shown_paths[0] == "/usr/share/somepkg/file0",
+)
+check("detail: ... and the number of files that are not shown is passed on", not_shown == 85 - 80)
+glib = FakeGLib()
+restore(mod, old)
+old = patched(mod, GLib=glib, run=lambda cmd, timeout=30: ("a /usr/bin/a\na /usr/bin/b", "", 0))
+mod.DetailMixin._bg_files(win, pkg)
+check(
+    "detail: a short list has nothing left over",
+    glib.called("_files_done") == [(pkg, ["/usr/bin/a", "/usr/bin/b"], 0)],
 )
 restore(mod, old)
 

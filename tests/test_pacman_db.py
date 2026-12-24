@@ -4,6 +4,7 @@
 
 import gzip
 import io
+import lzma
 import tarfile
 import tempfile
 from pathlib import Path
@@ -117,6 +118,18 @@ check(
 pk.PACMAN_LOCAL = folder / "nowhere"
 check("local db: no database folder -> nothing", pk.read_local_db() == {})
 
+# A package folder can be in an odd state (here: `desc` is a folder; in real life a package that
+# is removed while the list is read). One bad entry must not stop the whole list from loading.
+local_odd = folder / "local_odd"
+(local_odd / "good-1.0-1").mkdir(parents=True)
+(local_odd / "good-1.0-1" / "desc").write_text("%NAME%\ngood\n\n%VERSION%\n1.0-1\n")
+(local_odd / "odd-1.0-1" / "desc").mkdir(parents=True)
+pk.PACMAN_LOCAL = local_odd
+check(
+    "local db: an entry that cannot be read is skipped, the rest loads",
+    sorted(pk.read_local_db()) == ["good"],
+)
+
 # ---- the extra fields of the local database
 local2 = folder / "local2"
 (local2 / "full-2.0-1").mkdir(parents=True)
@@ -226,5 +239,68 @@ check(
     "sync db: only packages with a desc have full details",
     sorted(full) == ["bar", "foo"] and full["bar"]["conflicts"] == "",
 )
+
+# ---- several repositories: pacman.conf order, other compressions, a database we cannot read
+# A package that is in two repositories comes from the first one in pacman.conf (as with pacman
+# itself), whatever order the files are listed in. A repository whose database cannot be read
+# must not make its packages look like AUR ones: pacman is asked for their names instead.
+raw = io.BytesIO()
+with tarfile.open(fileobj=raw, mode="w") as tar:
+    add(tar, "foo-9.9-1/desc", "%NAME%\nfoo\n\n%VERSION%\n9.9-1\n")
+    add(tar, "onlyextra-1.0-1/desc", "%NAME%\nonlyextra\n\n%VERSION%\n1.0-1\n")
+(sync / "extra.db").write_bytes(lzma.compress(raw.getvalue()))  # xz, not gzip
+(sync / "zstrepo.db").write_bytes(b"a database this Python cannot read")
+
+real_run = pk.run
+conf_order = "extra core zstrepo"
+asked = []
+
+
+def fake_run(cmd, timeout=30):
+    asked.append(cmd)
+    if cmd == ["pacman-conf", "--repo-list"]:
+        return conf_order.replace(" ", "\n"), "", 0
+    if cmd == ["pacman", "-Slq", "zstrepo"]:
+        return "zstpkg\nzstpkg2", "", 0
+    return real_run(cmd, timeout)
+
+
+pk.run = fake_run
+names, full, ok = pk.read_sync_db()
+check(
+    "sync db: an xz-compressed database is read too",
+    "onlyextra" in names and full["onlyextra"]["version"] == "1.0-1",
+)
+check(
+    "sync db: a package in two repositories comes from the first in pacman.conf (extra, not core)",
+    full["foo"]["version"] == "9.9-1",
+)
+conf_order = "core extra zstrepo"
+names, full, ok = pk.read_sync_db()
+check("... and with the order the other way round, from core", full["foo"]["version"] == "1.1-1")
+check(
+    "sync db: the packages of a database that cannot be read are listed by pacman",
+    {"zstpkg", "zstpkg2"} <= names and ok is True,
+)
+check(
+    "... and the readable repositories are not asked again",
+    ["pacman", "-Slq", "core"] not in asked and ["pacman", "-Slq", "extra"] not in asked,
+)
+real_conf = ["pacman-conf", "--repo-list"]
+
+
+def no_conf(cmd, timeout=30):
+    if cmd == real_conf:
+        return "", "not found: pacman-conf", 127
+    return fake_run(cmd, timeout)
+
+
+pk.run = no_conf
+names, full, ok = pk.read_sync_db()
+check(
+    "sync db: without pacman-conf every database is still read",
+    {"foo", "bar", "onlyextra", "zstpkg"} <= names and ok is True,
+)
+pk.run = real_run
 
 check.finish()

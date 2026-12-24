@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import time
 import types
 from pathlib import Path
 from typing import ClassVar
@@ -186,8 +187,6 @@ check(
 )
 
 # ---- settings, cache lifetime, limits
-import time
-
 settings_mod = pk.core.config  # the settings file and its values live there now
 _saved_db, _saved_settings = pk.CHANGELOG_DB, settings_mod._SETTINGS_FILE
 pk.CHANGELOG_DB = pk.Path(tempfile.mkdtemp()) / "cl.json"
@@ -1037,6 +1036,108 @@ check(
     "popular picks: only listed, not installed, all from pacman",
     [(p.name, p.repo) for p in pk.PakchanWindow._popular_candidates(shop)]
     == [("firefox", "pacman")],
+)
+
+# ---- Hostile pages: unclosed tags must not make the scrapers slow
+# A tag that is never closed used to make each <li>(.*?)</li> style regex read to the end of the
+# page, once per tag: 12,000 unclosed tags took 2 to 11 seconds in each of 13 functions (and the
+# window is frozen meanwhile). Pages are now cut to MAX_HTML_CHARS / MAX_HTML_TAGS first.
+
+
+def on_cleaned_page(scraper):
+    """The page goes through strip_noise_blocks first, as in the app."""
+    return lambda text: scraper(pk.strip_noise_blocks(text))
+
+
+HOSTILE = {
+    "h3": "<h3 class=x>",
+    "li": "<li>",
+    "strong": "<strong>",
+    "a": '<a href="x">',
+    "script": "<script>",
+    "note div": '<div class="note-text">',
+}
+SCRAPERS = {
+    "html_notes_to_changes": pk.html_notes_to_changes,
+    "parse_mozilla_notes": pk.parse_mozilla_notes,
+    "release_description_to_changes": pk.release_description_to_changes,
+    "strip_noise_blocks": pk.strip_noise_blocks,
+    "scrape_headings_for_versions": on_cleaned_page(pk.scrape_headings_for_versions),
+    "scrape_bold_or_dt_for_versions": on_cleaned_page(pk.scrape_bold_or_dt_for_versions),
+    "scrape_index_links_for_versions": on_cleaned_page(pk.scrape_index_links_for_versions),
+}
+slowest = (0.0, "")
+for page_name, tag in HOSTILE.items():
+    page = tag * (1_000_000 // len(tag))
+    for fn_name, fn in SCRAPERS.items():
+        started = time.monotonic()
+        fn(page)
+        slowest = max(slowest, (time.monotonic() - started, f"{fn_name} on {page_name}"))
+check(
+    f"a 1 MB page of unclosed tags is read in under 3 s by every scraper (slowest: "
+    f"{slowest[1]} {slowest[0]:.2f}s)",
+    slowest[0] < 3,
+)
+
+long_page = "<li>first</li>" + "<li>x</li>" * 50_000
+check(
+    "limit_html: a long page is cut at the tag limit, and the start is kept",
+    pk.limit_html(long_page).startswith("<li>first</li><li>x</li>")
+    and pk.limit_html(long_page).count("<li>") <= pk.MAX_HTML_TAGS,
+)
+check(
+    "limit_html: a normal page is untouched",
+    pk.limit_html("<h2>1.0</h2><li>a</li>") == "<h2>1.0</h2><li>a</li>",
+)
+check(
+    "limit_html: cut at the character limit too",
+    len(pk.limit_html("x" * (pk.MAX_HTML_CHARS + 50))) == pk.MAX_HTML_CHARS,
+)
+page = (
+    "<html><head><title>t</title><script>if(a<b){}</script></head>"
+    "<body><nav>menu</nav><h2>1.0</h2></body></html>"
+)
+check(
+    "strip_noise_blocks: removes head, script and nav, keeps the notes",
+    "<h2>1.0</h2>" in pk.strip_noise_blocks(page)
+    and not any(w in pk.strip_noise_blocks(page) for w in ("title", "if(a", "menu")),
+)
+check(
+    "strip_noise_blocks: an unclosed block is left alone",
+    pk.strip_noise_blocks("<nav>a<h2>1.0</h2>") == "<nav>a<h2>1.0</h2>",
+)
+
+# ---- Pre-releases sort just below the final version they lead up to
+# 2.0-rc1 used to come out above 2.0 (its key was longer, so it compared as bigger), which put
+# a release candidate on top of the changelog of the real release.
+
+
+def newest_first(*versions):
+    entries = [{"version": v, "date": ""} for v in versions]
+    pk.sort_versions_newest_first(entries)
+    return [e["version"] for e in entries]
+
+
+check(
+    "2.0-rc1 is older than 2.0",
+    newest_first("2.0-rc1", "2.0", "1.9") == ["2.0", "2.0-rc1", "1.9"],
+)
+check(
+    "... whatever order they come in",
+    newest_first("1.9", "2.0", "2.0-rc1") == ["2.0", "2.0-rc1", "1.9"],
+)
+check(
+    "a pre-release of the next version is newer than the last final one",
+    newest_first("2.0", "2.0.1-beta2", "1.9") == ["2.0.1-beta2", "2.0", "1.9"],
+)
+check(
+    "alpha < beta < rc < final",
+    newest_first("2.0-alpha1", "2.0-rc1", "2.0", "2.0-beta2")
+    == ["2.0", "2.0-rc1", "2.0-beta2", "2.0-alpha1"],
+)
+check(
+    "final versions keep their normal order",
+    newest_first("1.9", "1.10", "1.2", "2.0") == ["2.0", "1.10", "1.9", "1.2"],
 )
 
 check.finish()
