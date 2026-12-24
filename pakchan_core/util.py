@@ -30,14 +30,33 @@ def dbg_get() -> list[str]:
     return list(_dbg_trace())
 
 
+def _english_env() -> dict:
+    """The environment with messages in English. Output that is parsed ("Summary:", "Homepage:",
+    column headers) must not depend on the user's language. Only the messages change: the
+    character set stays the user's own, so names and descriptions keep their accents."""
+    env = dict(os.environ, LC_MESSAGES="C")
+    env.pop("LC_ALL", None)  # it would override LC_MESSAGES
+    env.pop("LANGUAGE", None)  # gettext reads it before LC_MESSAGES
+    return env
+
+
 def run(cmd: list, timeout: int = 30) -> tuple:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            errors="replace",  # a stray byte in the output must not raise
+            timeout=timeout,
+            env=_english_env(),
+        )
         return r.stdout.strip(), r.stderr.strip(), r.returncode
     except FileNotFoundError:
         return "", f"not found: {cmd[0]}", 127
     except subprocess.TimeoutExpired:
         return "", "timeout", 1
+    except OSError as e:  # for example: no permission to run it
+        return "", str(e), 126
 
 
 def run_group(cmd: list, timeout: float = 30, env: dict | None = None) -> tuple:
