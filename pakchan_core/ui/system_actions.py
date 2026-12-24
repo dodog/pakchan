@@ -36,6 +36,8 @@ class SystemActionsMixin:
     """Menu actions: install a package file, refresh the package databases."""
 
     _file_check_busy = False  # a package file is being read
+    _packages_loaded = False  # the package list is read (a file opened at startup waits)
+    _pending_file = None  # file given at startup, offered once the list is loaded
     _announce_refresh = False  # after a refresh: LoadingMixin says what is waiting once loaded
 
     def _is_busy(self) -> bool:
@@ -71,6 +73,26 @@ class SystemActionsMixin:
             self._append_update_output(text + "\n")
 
     # ── Install a package file ────────────────────────────────────────────────
+
+    def open_file(self, path: str, extra: int = 0):
+        """A file given to the app (command line, file manager): the same as Install from file."""
+        if extra:
+            self._show_toast("Only one file is installed at a time; the others were skipped.")
+        if not (is_pkg_file(path) or flatpak_file_kind(path)):
+            self._show_toast(
+                "Only package files (*.pkg.tar.*) and Flatpak files "
+                "(*.flatpak, *.flatpakref) can be installed this way."
+            )
+            return
+        if not self._packages_loaded:  # installed versions are needed to describe the file
+            self._pending_file = path
+            return
+        self._offer_file_install(path)
+
+    def _open_pending_file(self):
+        path, self._pending_file = self._pending_file, None
+        if path:
+            self._offer_file_install(path)
 
     def _on_install_file(self, *_a):
         if self._is_busy():
@@ -264,7 +286,7 @@ class SystemActionsMixin:
             body += "\n\nWhere should it be installed?"
             dlg.add_response("user", "Only for me")
             dlg.add_response("system", "For all users")
-            dlg.set_response_appearance("user", Adw.ResponseAppearance.SUGGESTED)
+            dlg.set_response_appearance("system", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_body(body)
         dlg.set_default_response("cancel")  # a file from outside: never one Enter away
         dlg.set_close_response("cancel")

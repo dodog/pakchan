@@ -106,6 +106,7 @@ class LoadingMixin:
         self.status_page.set_description("Reading local package databases")
         self.all_packages = []
         self.selected_pkg = None
+        self._packages_loaded = False
         flatpak_index_preload_bg(reload=True)  # catalogs may have changed since the last load
         threading.Thread(target=self._fetch_all, daemon=True).start()
 
@@ -127,10 +128,12 @@ class LoadingMixin:
         self.search_extra_results: list = []
         # Fix #19
         self.sync_banner.set_revealed(not sync_ok and bool(pkgs))
+        self._packages_loaded = True
 
         if not pkgs:
             self.status_page.set_title("No packages found")
             self.status_page.set_description("Could not read the local package database.")
+            self._open_pending_file()
             return False
 
         self.stack.set_visible_child_name("main")
@@ -142,6 +145,7 @@ class LoadingMixin:
             refresh_aur_meta_bg()
             self._start_update_check()
             self._announce_refresh_result()
+        self._open_pending_file()
         return False
 
     def _announce_refresh_result(self):
