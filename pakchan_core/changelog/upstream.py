@@ -14,6 +14,7 @@ from .mappings import (
     gitlab_hosts,
     gitlab_in_url,
     is_forgejo_host,
+    project_path,
 )
 from .sources.forge import FORGES, forge_releases
 from .sources.github import github_releases
@@ -60,30 +61,6 @@ def _find_repo_link_in_page(url: str) -> tuple | None:
     if not body:
         dbg(f"[homepage scan] could not fetch {url}")
         return None
-
-    # helper to normalize a repo URL/path: strip '/-/' and known resource suffixes
-    def normalize_repo_from_href(href: str):
-        # Remove query/fragment
-        h = href.split("#", 1)[0].split("?", 1)[0]
-        # If it contains '/-/', keep only the left side (repo root)
-        if "/-/" in h:
-            h = h.split("/-/", 1)[0]
-        # Remove common trailing resource tokens
-        for tok in (
-            "/releases",
-            "/tags",
-            "/issues",
-            "/pulls",
-            "/commits",
-            "/blob",
-            "/tree",
-            "/work_items",
-            "/raw",
-        ):
-            idx = h.find(tok)
-            if idx != -1:
-                h = h[:idx]
-        return h.rstrip("/")
 
     # Find all href attributes, including unquoted values.
     hrefs = re.findall(r'href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', body)
@@ -141,19 +118,11 @@ def _find_repo_link_in_page(url: str) -> tuple | None:
 
         # If host looks like a GitLab instance
         if "gitlab" in host or gitlab_canonical_host(host.split(":")[0]):
-            # Normalize and strip trailing pieces like /-/work_items
-            base = normalize_repo_from_href(raw_full)
-            # base may be something like https://gitlab.gnome.org/GNOME/gnome-calendar
-            m = re.match(r"https?://([^/]+)/(.+)", base)
-            if not m:
-                dbg(f"[homepage scan] gitlab candidate parse fail: {base}")
-                continue
-            ghost, gpath = m.group(1), m.group(2)
-            ghost = gitlab_canonical_host(ghost.split(":")[0]) or ghost
-            parts = [s for s in gpath.split("/") if s and s != "-"]
+            # Keep group/subgroup/project; drop a trailing /-/issues, /tags and the like
+            parts = project_path(path)
+            ghost = gitlab_canonical_host(host.split(":")[0]) or host
             if len(parts) >= 2:
-                repo = "/".join(parts)  # keep subgroup/project if present
-                repo = repo.removesuffix(".git").rstrip("/")
+                repo = "/".join(parts).removesuffix(".git")
                 dbg(f"[homepage scan] gitlab candidate -> host={ghost} repo={repo}")
                 return ("gitlab", ghost, repo)
             else:
@@ -179,12 +148,9 @@ def _repo_from_url(url: str) -> tuple | None:
     gh = re.search(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", url)
     if gh:
         return ("github", gh.group(1).rstrip("/").removesuffix(".git"))
-    gl = re.search(r"(gitlab\.[^/\s]+)/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", url)
+    gl = gitlab_in_url(url)  # gitlab.* hosts and the other known GitLabs, subgroups included
     if gl:
-        return ("gitlab", gl.group(1), gl.group(2).removesuffix(".git"))
-    gl2 = gitlab_in_url(url)  # a known GitLab whose host isn't named gitlab.*
-    if gl2:
-        return ("gitlab", gl2[0], gl2[1])
+        return ("gitlab", gl[0], gl[1])
     fj = forgejo_in_url(url)
     if fj:
         return ("forgejo", fj[0], fj[1])

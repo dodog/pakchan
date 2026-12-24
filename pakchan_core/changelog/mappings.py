@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -66,6 +67,37 @@ def gitlab_canonical_host(host: str) -> str | None:
     return None
 
 
+# Page names under a project's own URL (gitlab.com/group/project/<page>): how an old GitLab link
+# looks. Current GitLab puts "/-/" before them.
+REPO_SUBPAGES = {
+    "releases",
+    "tags",
+    "issues",
+    "pulls",
+    "merge_requests",
+    "commits",
+    "commit",
+    "blob",
+    "tree",
+    "raw",
+    "wikis",
+    "pipelines",
+    "work_items",
+}
+
+
+def project_path(path: str) -> list[str]:
+    """The segments of a GitLab project path (group, subgroups, project) from the path of any link
+    into it: everything before "/-/" or before a page name. Whole segments only, as a project
+    may be called "rawstudio" or "treesitter". A project has a group, so a page name only counts
+    from the third segment on (gitlab.com/group/tree is a project called tree)."""
+    segs = [s for s in path.split("/") if s]
+    for i, seg in enumerate(segs):
+        if seg == "-" or (i >= 2 and seg in REPO_SUBPAGES):
+            return segs[:i]
+    return segs
+
+
 def gitlab_in_url(url: str) -> tuple | None:
     try:
         p = urllib.parse.urlsplit(url or "")
@@ -74,8 +106,7 @@ def gitlab_in_url(url: str) -> tuple | None:
     host = gitlab_canonical_host(p.hostname or "")
     if not host:
         return None
-    segs = [s for s in p.path.split("/") if s]
-    segs = segs[: segs.index("-")] if "-" in segs else segs[:2]
+    segs = project_path(p.path)
     if len(segs) < 2:
         return None
     segs[-1] = segs[-1].removesuffix(".git")
@@ -109,31 +140,54 @@ def forgejo_in_url(url: str) -> tuple | None:
     return host, f"{parts[0]}/{parts[1].removesuffix('.git')}"
 
 
+# "owner/repo", as on github.com
+_GITHUB_REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+
+
+def _valid_mapping(section: str, value) -> bool:
+    """Is one entry in the shape the lookups expect? The file is edited by many people, and a
+    wrong type (a null host, a number) would otherwise fail on every lookup that reaches it."""
+    if section == "github":
+        return isinstance(value, str) and _GITHUB_REPO_RE.fullmatch(value) is not None
+    if section == "release_pages":
+        return isinstance(value, str) and value.startswith(("http://", "https://"))
+    if section in ("gitlab", "forgejo"):
+        return isinstance(value, dict) and all(
+            isinstance(value.get(key), str) and value[key] for key in ("host", "repo")
+        )
+    return isinstance(value, dict) and all(isinstance(v, str) for v in value.values())  # custom
+
+
+def _valid_entries(data: dict, section: str) -> dict:
+    """The usable entries of one section of the file; the others are logged and left out."""
+    raw = data.get(section) or {}
+    if not isinstance(raw, dict):
+        log.warning("mappings: section %r is not an object, ignored", section)
+        return {}
+    good = {pkg: v for pkg, v in raw.items() if isinstance(pkg, str) and _valid_mapping(section, v)}
+    if len(good) < len(raw):
+        bad = [str(pkg) for pkg in raw if pkg not in good]
+        log.warning(
+            "mappings: %d invalid %s entries ignored: %s", len(bad), section, ", ".join(bad[:5])
+        )
+    return good
+
+
 def _apply_mappings(data: dict):
     global KNOWN_GITHUB_REPOS, KNOWN_GITLAB_REPOS, KNOWN_FORGEJO_REPOS
     global KNOWN_RELEASE_PAGES, KNOWN_CUSTOM
-    KNOWN_GITHUB_REPOS = data.get("github", {})
-    KNOWN_RELEASE_PAGES = data.get("release_pages", {})
-    # Merge any remotely-provided custom mappings with local defaults
-    KNOWN_CUSTOM = {}
-    for pkg, entry in DEFAULT_CUSTOM.items():
-        KNOWN_CUSTOM[pkg] = dict(entry)
-    for pkg, entry in (data.get("custom") or {}).items():
-        if not isinstance(entry, dict):
-            continue
-        existing = KNOWN_CUSTOM.get(pkg, {})
-        KNOWN_CUSTOM[pkg] = {**existing, **entry}
-    raw_gl = data.get("gitlab", {})
-    KNOWN_GITLAB_REPOS = {
-        pkg: (info["host"], info["repo"])
-        for pkg, info in raw_gl.items()
-        if isinstance(info, dict) and "host" in info and "repo" in info
-    }
-    KNOWN_FORGEJO_REPOS = {
-        pkg: (info["host"], info["repo"])
-        for pkg, info in (data.get("forgejo") or {}).items()
-        if isinstance(info, dict) and "host" in info and "repo" in info
-    }
+    # Everything is checked and built first, then replaced together: a bad file can neither
+    # crash half-way nor leave some of the tables new and some old.
+    github = _valid_entries(data, "github")
+    pages = _valid_entries(data, "release_pages")
+    gitlab = {p: (i["host"], i["repo"]) for p, i in _valid_entries(data, "gitlab").items()}
+    forgejo = {p: (i["host"], i["repo"]) for p, i in _valid_entries(data, "forgejo").items()}
+    # Custom mappings from the file are merged with the local defaults
+    custom = {pkg: dict(entry) for pkg, entry in DEFAULT_CUSTOM.items()}
+    for pkg, entry in _valid_entries(data, "custom").items():
+        custom[pkg] = {**custom.get(pkg, {}), **entry}
+    KNOWN_GITHUB_REPOS, KNOWN_RELEASE_PAGES = github, pages
+    KNOWN_GITLAB_REPOS, KNOWN_FORGEJO_REPOS, KNOWN_CUSTOM = gitlab, forgejo, custom
 
 
 # Check for mappings database
