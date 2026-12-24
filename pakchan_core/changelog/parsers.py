@@ -13,6 +13,7 @@ from ..versions import sort_versions_newest_first
 
 def release_description_to_changes(desc_html: str) -> list[str]:
     """Lines of an AppStream release description"""
+    desc_html = limit_html(desc_html)
     items = re.findall(r"<li[^>]*>(.*?)</li>", desc_html, re.DOTALL)
     changes = (
         [strip_html(i).strip() for i in items if i.strip()]
@@ -114,11 +115,45 @@ def parse_md_changelog(body: str) -> list[str]:
     return changes
 
 
+# A page can come from anywhere, and a tag that is never closed makes a regex such as
+# <li>(.*?)</li> read on to the end of the page, once for every such tag: a hostile page of
+# thousands of them freezes the window for minutes. Real release notes are far smaller than
+# these limits, and the newest release is at the top, so only the start of a page is read.
+MAX_HTML_CHARS = 100_000
+MAX_HTML_TAGS = 2000
+
+
+def limit_html(text: str) -> str:
+    """The start of a page: at most MAX_HTML_CHARS characters and MAX_HTML_TAGS tags."""
+    text = text[:MAX_HTML_CHARS]
+    for count, tag in enumerate(re.finditer(r"<[A-Za-z/]", text), 1):
+        if count > MAX_HTML_TAGS:
+            return text[: tag.start()]
+    return text
+
+
+def _cut_blocks(text: str, tag: str) -> str:
+    """The text without its <tag>...</tag> blocks: each runs from an opening tag to the first
+    closing tag after it, and is replaced by a space."""
+    opening = re.compile(rf"<{tag}\b", re.IGNORECASE)
+    closing = re.compile(rf"</{tag}\s*>", re.IGNORECASE)
+    parts, pos = [], 0
+    while start := opening.search(text, pos):
+        end = closing.search(text, start.end())
+        if end is None:  # nothing after this tag can be closed either
+            break
+        parts.append(text[pos : start.start()])
+        pos = end.end()
+    parts.append(text[pos:])
+    return " ".join(parts)
+
+
 def strip_noise_blocks(html: str) -> str:
-    """Remove <head>, <nav>, <header>, <footer>, <script>, <style> blocks."""
+    """Remove <head>, <nav>, <header>, <footer>, <script>, <style> blocks, and keep only the
+    start of a very long page (limit_html)."""
     for tag in ("head", "nav", "header", "footer", "script", "style", "svg", "noscript"):
-        html = re.sub(rf"<{tag}[^>]*>.*?</{tag}>", " ", html, flags=re.DOTALL | re.IGNORECASE)
-    return html
+        html = _cut_blocks(html, tag)
+    return limit_html(html)
 
 
 def scrape_text_file(body: str) -> dict | None:
@@ -468,6 +503,7 @@ def scrape_filezilla_changelog(body: str, url: str) -> dict | None:
 
     dbg("[filezilla] the answer is not an Atom or RSS feed — reading it as a page")
     # Otherwise fall back to site scraping: look for list items or paragraphs
+    body = limit_html(body)
     lis = re.findall(r"<li[^>]*>(.*?)</li>", body, re.DOTALL | re.IGNORECASE)
     if lis:
         # Use the first group of list items as a loose changelog
@@ -502,6 +538,7 @@ def normalize_date_str(raw: str) -> str:
 
 def html_notes_to_changes(html_text: str) -> list[str]:
     """Release notes as HTML"""
+    html_text = limit_html(html_text)
     out: list[str] = []
     for m in re.finditer(
         r"<h[2-4][^>]*>(.*?)</h[2-4]>|<li[^>]*>(.*?)</li>", html_text, re.DOTALL | re.IGNORECASE
