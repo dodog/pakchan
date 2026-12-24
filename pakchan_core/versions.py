@@ -73,8 +73,16 @@ def _looks_like_clean_version(tag: str) -> bool:
 
 
 def tag_selection_key(ver: str) -> tuple:
-    """Sort key for choosing the best (most likely genuinely newest) tag."""
-    return (_looks_like_clean_version(ver), _version_sort_key(ver))
+    """Sort key for choosing the best (most likely genuinely newest) tag. A pre-release sorts
+    just below the final version it leads up to: 2.0-rc1 < 2.0 < 2.0.1-beta2 < 2.0.1."""
+    pre = _PRERELEASE_RE.search(ver or "")
+    base, suffix = (ver[: pre.start()], ver[pre.start() :]) if pre else (ver, "")
+    return (
+        _looks_like_clean_version(ver),
+        _version_sort_key(base),
+        pre is None,  # False (older) for 2.0-rc1, True for 2.0
+        _version_sort_key(suffix),
+    )
 
 
 def strip_pacman_epoch_pkgrel(v: str) -> str:
