@@ -228,8 +228,8 @@ def build_aur_index(gz_path, db_path) -> int:
 
 
 # The app file that starts the index builder as a child process ("<app> --build-aur-index ...").
-# pakchan.py sets it once at start-up with set_app_script(__file__).
-_app_script: Path | None = None
+# It sits two folders above this file; pakchan.py also sets it at start-up with set_app_script().
+_app_script: Path = Path(__file__).resolve().parents[2] / "pakchan.py"
 
 
 def set_app_script(path) -> None:
@@ -256,7 +256,18 @@ def _build_aur_index_in_child(gz_path) -> int:
         return 0
 
 
+# Only one refresh at a time
+_refresh_lock = threading.Lock()
+
+
 def _refresh_aur_meta_now(force: bool = False):
+    """Refresh the AUR lookup database (see _refresh_aur_meta_locked). A second caller waits for
+    the first, and then usually finds the list fresh."""
+    with _refresh_lock:
+        _refresh_aur_meta_locked(force)
+
+
+def _refresh_aur_meta_locked(force: bool = False):
     """Make sure the AUR lookup database exists and is at most a day old (force: download again
     even when it is newer than that)."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
