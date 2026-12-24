@@ -9,12 +9,13 @@ import xml.etree.ElementTree as ET
 from ...config import max_lines, max_versions
 from ...net import http_get, http_get_json
 from ...util import dbg
-from ...versions import extract_version_from_tag, is_prerelease_version
+from ...versions import extract_version_from_tag, is_prerelease_version, tag_selection_key
 from ..parsers import html_notes_to_changes, parse_md_changelog
 
 
-def _github_feed_releases(repo: str, allow_pre: bool = False) -> dict | None:
-    """Releases from the repository's public Atom feed (no api limit)"""
+def _github_feed_entries(repo: str) -> list[dict] | None:
+    """Every release in the repository's public Atom feed (no API limit), pre-releases too, in
+    the order of the feed (newest first). None if the feed cannot be read."""
     body = http_get(f"https://github.com/{repo}/releases.atom", timeout=12)
     if not body or "<!DOCTYPE" in body or "<!ENTITY" in body:
         return None
@@ -38,26 +39,31 @@ def _github_feed_releases(repo: str, allow_pre: bool = False) -> dict | None:
                 "changes": changes or [f"Release {ver}"],
             }
         )
-    raw_count = len(versions)
-    if not allow_pre:
-        versions = [v for v in versions if not is_prerelease_version(v["version"])]
-    versions = versions[: max_versions()]
-    if not versions:
+    return versions or None
+
+
+def _final_releases(repo: str, entries: list[dict] | None) -> dict | None:
+    """The final releases among the feed entries, or None if there are none."""
+    if not entries:
+        return None
+    finals = [v for v in entries if not is_prerelease_version(v["version"])][: max_versions()]
+    if not finals:
         return None
     dbg(
-        f"[github] {repo}: releases feed read ({len(versions)} of {raw_count} entries, no API request)"
+        f"[github] {repo}: releases feed read ({len(finals)} of {len(entries)} entries, no API request)"
     )
     # the feed holds at most ~10 releases: if it was full, older final releases may be missing
     return {
-        "versions": versions,
+        "versions": finals,
         "source": f"GitHub Releases — {repo}",
-        "_feed_full": raw_count >= 10,
+        "_feed_full": len(entries) >= 10,
     }
 
 
 def github_releases(repo: str, _pkg_name: str) -> dict | None:
     """Releases of a GitHub repository. API is fallback if the feed can't be read."""
-    feed = _github_feed_releases(repo)
+    entries = _github_feed_entries(repo)  # downloaded once: the fallbacks below reuse it
+    feed = _final_releases(repo, entries)
     if feed:
         full = feed.pop("_feed_full", False)
         if not full or len(feed["versions"]) >= max_versions():
@@ -74,16 +80,16 @@ def github_releases(repo: str, _pkg_name: str) -> dict | None:
         return feed
 
     # Only pre-releases exist (or API unavailable): show them rather than nothing
-    r = _github_feed_releases(repo, allow_pre=True)
-    if r:
-        r.pop("_feed_full", None)
-        return r
+    if entries:
+        return {"versions": entries[: max_versions()], "source": f"GitHub Releases — {repo}"}
 
     # Last resort: bare tags with no content
     data = http_get_json(f"https://api.github.com/repos/{repo}/tags?per_page=30")
     if data and isinstance(data, list) and data:
         names = [extract_version_from_tag(t.get("name") or "") for t in data]
         names = [n for n in names if not is_prerelease_version(n)] or names
+        # GitHub documents no order for this list: newest version first
+        names.sort(key=tag_selection_key, reverse=True)
         return {
             "versions": [
                 {"version": n, "date": "", "changes": ["See GitHub for release notes."]}
