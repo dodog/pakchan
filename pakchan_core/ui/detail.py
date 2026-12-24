@@ -42,6 +42,8 @@ class DetailMixin:
 
     _PKGBUILD_MAX_CHARS = 200_000  # longer scripts are cut for display
 
+    _FILES_SHOWN = 80  # a label per path: more would make the tab slow (the rest is counted)
+
     def _build_detail_panel(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.set_size_request(320, -1)
@@ -193,7 +195,7 @@ class DetailMixin:
     def _info_row(self, label: str, value: str, is_url: bool = False):
         hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         hb.append(self._info_key(label))
-        if is_url and value and value.startswith("http"):
+        if is_url and is_http_url(value):
             btn = Gtk.LinkButton(uri=value)
             btn.set_label(value)
             btn.set_halign(Gtk.Align.START)
@@ -708,18 +710,21 @@ class DetailMixin:
 
     def _bg_files(self, pkg: Package):
         lines = []
+        more = 0
         try:
             out, _, rc = run(["pacman", "-Ql", pkg.name])
             if rc == 0:
-                for line in out.splitlines()[:80]:
+                all_lines = out.splitlines()
+                more = max(0, len(all_lines) - self._FILES_SHOWN)
+                for line in all_lines[: self._FILES_SHOWN]:
                     parts = line.split(None, 1)
                     lines.append(parts[1] if len(parts) > 1 else line)
         except Exception:  # noqa: BLE001 - thread boundary: the tab must stop saying "Reading…"
             bg_log.exception("listing the files of %s crashed", pkg.name)
             lines = []
-        GLib.idle_add(self._files_done, pkg, lines)
+        GLib.idle_add(self._files_done, pkg, lines, more)
 
-    def _files_done(self, pkg: Package, lines: list):
+    def _files_done(self, pkg: Package, lines: list, more: int = 0):
         if self._is_selected(pkg) and self.current_tab == "files":
             self._clear()
             if lines:
@@ -729,6 +734,11 @@ class DetailMixin:
                     lab.set_xalign(0)
                     lab.set_selectable(True)
                     self.d_box.append(lab)
+                if more:
+                    rest = Gtk.Label(label=f"… and {more} more file{'s' if more != 1 else ''}")
+                    rest.add_css_class("dim-label")
+                    rest.set_xalign(0)
+                    self.d_box.append(rest)
             else:
                 note = Gtk.Label(label="File list not available.")
                 note.add_css_class("dim-label")

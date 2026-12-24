@@ -41,7 +41,7 @@ class SystemActionsMixin:
     _announce_refresh = False  # after a refresh: LoadingMixin says what is waiting once loaded
 
     def _is_busy(self) -> bool:
-        if self.update_spinner.get_spinning() or self._file_check_busy:
+        if self.action_running or self._file_check_busy:
             self._show_toast("Another action is still running.")
             return True
         return False
@@ -196,6 +196,7 @@ class SystemActionsMixin:
                     f"Pacman refuses it:\n{bullet_list(problem, 6)}",
                 )
             return False
+        self._drop_file_tmp()  # a copy that was never used must not be forgotten about
         self._file_tmp_dir = folder
         needed = [f"{n} {v}" for n, v in (items or []) if n != info["name"]]
         body = f"File: {name}\n\n" + describe_file_install(
@@ -223,7 +224,8 @@ class SystemActionsMixin:
             self._drop_file_tmp()
             self._show_toast("That file name cannot be used.")
             return
-        if self.update_spinner.get_spinning():
+        if self.action_running:
+            self._drop_file_tmp()  # the private copy made for this install is not needed now
             self._show_toast("Another action is still running.")
             return
         self._show_apply_progress("Installing", 1, text=f"Installing {Path(path).name}…")
@@ -272,6 +274,7 @@ class SystemActionsMixin:
                 shutil.rmtree(folder, ignore_errors=True)
             self._alert("This file cannot be read", f"{name}\n\n{error}")
             return False
+        self._drop_file_tmp()
         self._file_tmp_dir = folder
         preference = get_setting("flatpak_install_scope")
         body = f"File: {name}\n\n" + describe_flatpak_file(kind, info, known)
@@ -310,7 +313,8 @@ class SystemActionsMixin:
             self._drop_file_tmp()
             self._show_toast("That file cannot be installed.")
             return
-        if self.update_spinner.get_spinning():
+        if self.action_running:
+            self._drop_file_tmp()
             self._show_toast("Another action is still running.")
             return
         self._show_apply_progress("Installing", 1, text=f"Installing {Path(copy).name}…")
@@ -336,7 +340,7 @@ class SystemActionsMixin:
             self._do_refresh_databases()
 
     def _do_refresh_databases(self):
-        if self.update_spinner.get_spinning():
+        if self.action_running:
             self._show_toast("Another action is still running.")
             return
         self._show_apply_progress("", 0, text="Refreshing the package databases…")
@@ -353,7 +357,7 @@ class SystemActionsMixin:
         # The AUR list is downloaded by Pakchan itself, not by the command above, so it gets
         # its own line in the log. (The spinner was stopped when the command ended.)
         text = "Refreshing the AUR list…"
-        self.update_spinner.start()
+        self._action_started()
         self.update_close_btn.set_sensitive(False)
         self.update_status_lbl.set_text(text)
         self.footer.set_text(text)
@@ -369,7 +373,7 @@ class SystemActionsMixin:
         GLib.idle_add(self._refresh_aur_done, ok)
 
     def _refresh_aur_done(self, ok: bool):
-        self.update_spinner.stop()
+        self._action_stopped()
         self.update_close_btn.set_sensitive(True)
         if ok:
             self._panel_log(":: AUR list updated")
