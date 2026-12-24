@@ -17,6 +17,13 @@ _cl_last_save: float = 0.0
 
 _SAVE_INTERVAL = 30.0  # seconds
 
+_KEEP_S = 90 * 86400  # an entry not refreshed for this long is dropped when the file is read
+
+
+def _too_old(entry: dict, now: float) -> bool:
+    fetched = entry.get("_fetched_at")
+    return isinstance(fetched, (int, float)) and now - fetched > _KEEP_S
+
 
 def cl_db_load():
     global CL_DB
@@ -26,10 +33,12 @@ def cl_db_load():
             data = json.loads(CHANGELOG_DB.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             data = {}
-        # Whatever is in the file, only entries that look like entries are kept
+        # Whatever is in the file, only entries that look like entries are kept. Very old ones
+        # are dropped too: without that the file only ever grows (the next save shrinks it).
         if not isinstance(data, dict):
             data = {}
-        CL_DB = {k: v for k, v in data.items() if isinstance(v, dict)}
+        now = time.time()
+        CL_DB = {k: v for k, v in data.items() if isinstance(v, dict) and not _too_old(v, now)}
 
 
 def cl_db_flush(force: bool = False):
