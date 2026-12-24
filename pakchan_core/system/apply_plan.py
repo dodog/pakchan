@@ -178,7 +178,8 @@ def file_install_command(path: str) -> str | None:
 def flatpak_file_command(path: str, kind: str, scope: str) -> str | None:
     """Install a .flatpakref (kind "ref") or a .flatpak bundle (kind "bundle") for "system" or
     "user". None unless the path is absolute, really is that kind of file, and the scope is
-    known. Flatpak asks for authorization itself, so there is no pkexec here."""
+    known. A system install runs through pkexec: when started from a program, Flatpak itself
+    is refused the remote setup (ConfigureRemote) that installing from a file needs."""
     if (
         not path.startswith("/")
         or scope not in SCOPES
@@ -187,7 +188,8 @@ def flatpak_file_command(path: str, kind: str, scope: str) -> str | None:
     ):
         return None
     option = "--from" if kind == "ref" else "--bundle"
-    return f"flatpak install -y --{scope} {option} {shlex.quote(path)}"
+    root = f"{_root_cmd()} " if scope == "system" else ""
+    return f"{root}flatpak install -y --{scope} {option} {shlex.quote(path)}"
 
 
 def provider_command(names: list) -> str | None:
