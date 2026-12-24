@@ -56,7 +56,7 @@ log = logging.getLogger("pakchan.tray")
 
 class PakchanApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.win: PakchanWindow | None = None
         self.tray: TrayIcon | None = None
         self._held = False  # kept alive by the tray while the window is hidden
@@ -73,6 +73,18 @@ class PakchanApp(Adw.Application):
         )
         self.connect("handle-local-options", self._on_local_options)
         self.connect("activate", self.on_activate)
+        self.connect("open", self._on_open)
+
+    def _on_open(self, app, files, _n_files, _hint):
+        """Files given on the command line or by a file manager: same as Install from file."""
+        paths = [p for p in (f.get_path() for f in files) if p]
+        if self.win is None:
+            self.on_activate(app)
+        if self.win is None:
+            return
+        self.win.present()  # also when it started hidden in the tray
+        if paths:
+            self.win.open_file(paths[0], extra=len(paths) - 1)
 
     def _on_local_options(self, _app, options):
         self._hidden_start = options.contains("background")
