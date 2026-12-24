@@ -225,9 +225,7 @@ def _ansi_c(s: str) -> str:
 
     def one(m: re.Match[str]) -> str:
         t = m.group(1)
-        if t[0] == "x":
-            return chr(int(t[1:], 16))
-        if t[0] == "u":
+        if t[0] in "xu" and len(t) > 1:  # a lone \x or \u (no digits after it) is just a letter
             return chr(int(t[1:], 16))
         if t[0] in "01234567":
             return chr(int(t, 8) & 0xFF)

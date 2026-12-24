@@ -173,6 +173,7 @@ def _scan(res: dict, files: list) -> None:
         res["findings"] = pkgscan.scan_package(files)
     except Exception:
         log.exception("security check of %s crashed", res.get("name"))
+        res["findings"] = []  # the review window then says that the check could not be run
         res["scan_failed"] = True
 
 
