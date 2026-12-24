@@ -52,12 +52,9 @@ def read_local_db() -> dict:
     if not PACMAN_LOCAL.exists():
         return pkgs
     for pkg_dir in PACMAN_LOCAL.iterdir():
-        desc_file = pkg_dir / "desc"
-        if not desc_file.exists():
-            continue
         try:
-            text = desc_file.read_text(errors="replace")
-        except PermissionError:
+            text = (pkg_dir / "desc").read_text(errors="replace")
+        except OSError:  # no desc file, not readable, or the package was removed just now
             continue
         fields = parse_desc(text)
         name = " ".join(fields.get("name", []))
@@ -120,6 +117,46 @@ def reverse_deps(local_db: dict) -> tuple[dict, dict]:
     )
 
 
+def _repo_order() -> list[str]:
+    """The repositories in pacman.conf order. A package that is in more than one is taken from
+    the first, as pacman does."""
+    out, _, rc = run(["pacman-conf", "--repo-list"], timeout=5)
+    return out.split() if rc == 0 else []
+
+
+def _read_one_sync_db(db_path: Path, names: set, full: dict) -> None:
+    """Add the packages of one sync database to `names` and `full` (a name already in `full`
+    came from an earlier repository and stays). Raises _DB_ERRORS if the file cannot be read."""
+    with tarfile.open(db_path, "r:*") as tf:  # gzip, bzip2, xz (and zstd on new Pythons)
+        for member in tf.getmembers():
+            if member.isfile() and member.name.endswith("/desc"):
+                try:
+                    member_file = tf.extractfile(member)
+                    if member_file is None:
+                        continue
+                    text = member_file.read().decode("utf-8", "replace")
+                except _DB_ERRORS:
+                    continue
+                fields = parse_desc(text)
+                name = " ".join(fields.get("name", []))
+                if not name:
+                    continue
+                names.add(name)
+                full.setdefault(
+                    name,
+                    {
+                        **_basic_info(fields),
+                        "conflicts": ", ".join(fields.get("conflicts", [])),
+                        "provides": ", ".join(fields.get("provides", [])),
+                    },
+                )
+            else:
+                # Directory-only db entries still get recorded for repo classification
+                folder = member.name.split("/")[0]
+                if folder:
+                    names.add(pkg_name_from_dir(folder))
+
+
 def read_sync_db() -> tuple[set, dict, bool]:
     """Read pacman's sync databases directly"""
     names: set[str] = set()
@@ -127,35 +164,23 @@ def read_sync_db() -> tuple[set, dict, bool]:
     db_files = list(PACMAN_SYNC.glob("*.db")) if PACMAN_SYNC.exists() else []
 
     if db_files:
+        order = _repo_order()
+        db_files.sort(
+            key=lambda p: (order.index(p.stem) if p.stem in order else len(order), p.stem)
+        )
+        unreadable = []
         for db_path in db_files:
             try:
-                with tarfile.open(db_path, "r:gz") as tf:
-                    for member in tf.getmembers():
-                        if member.isfile() and member.name.endswith("/desc"):
-                            try:
-                                member_file = tf.extractfile(member)
-                                if member_file is None:
-                                    continue
-                                text = member_file.read().decode("utf-8", "replace")
-                            except _DB_ERRORS:
-                                continue
-                            fields = parse_desc(text)
-                            name = " ".join(fields.get("name", []))
-                            if not name:
-                                continue
-                            names.add(name)
-                            full[name] = {
-                                **_basic_info(fields),
-                                "conflicts": ", ".join(fields.get("conflicts", [])),
-                                "provides": ", ".join(fields.get("provides", [])),
-                            }
-                        else:
-                            # Directory-only db entries still get recorded for repo classification
-                            folder = member.name.split("/")[0]
-                            if folder:
-                                names.add(pkg_name_from_dir(folder))
+                _read_one_sync_db(db_path, names, full)
             except _DB_ERRORS as e:
-                dbg(f"[pacman] could not read a sync database: {e}")
+                dbg(f"[pacman] could not read the sync database {db_path.name}: {e}")
+                unreadable.append(db_path.stem)
+        # A repository we cannot read (say, a compression this Python lacks) must not make its
+        # packages look like AUR ones: pacman itself can list their names.
+        for repo in unreadable:
+            out, _, rc = run(["pacman", "-Slq", repo], timeout=12)
+            if rc == 0:
+                names.update(out.splitlines())
         if names:
             return names, full, True
 
