@@ -136,7 +136,10 @@ check(
     pk.flatpak_file_command("/tmp/my app/a.flatpakref", "ref", "user")
     == "flatpak install -y --user --from '/tmp/my app/a.flatpakref'"
     and pk.flatpak_file_command("/tmp/a.flatpak", "bundle", "system")
-    == "flatpak install -y --system --bundle /tmp/a.flatpak",
+    in (
+        "pkexec flatpak install -y --system --bundle /tmp/a.flatpak",
+        "sudo -A flatpak install -y --system --bundle /tmp/a.flatpak",
+    ),
 )
 check(
     "command: a wrong kind, a relative path, an unknown installation or a bad name gives none",
