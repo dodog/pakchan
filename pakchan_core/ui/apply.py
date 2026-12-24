@@ -234,6 +234,12 @@ class ApplyMixin:
     _file_tmp_dir: str | None = None
 
     _failure_hint_possible = False
+    # A package action (install, update, remove, refresh) is in progress: quitting now would cut
+    # it short. Set only by _action_started and _action_stopped.
+    action_running = False
+    _inhibit_cookie = 0  # the session's "do not log out or suspend" request, while one runs
+    _quit_dialog_open = False
+    _quit_confirmed = False  # "Quit Anyway" was chosen: closing the window now really closes it
     # The providers the user picked in the confirm dialog (not pacman's own choice): installed
     # first, as dependencies. Cleared when an action starts or the dialog is cancelled.
     _provider_extras: tuple = ()
@@ -243,7 +249,7 @@ class ApplyMixin:
 
     def _set_install_reason(self, pkg: Package, as_dep: bool):
         """Mark an installed pacman/AUR package as a dependency or as explicitly installed."""
-        if self.update_spinner.get_spinning():
+        if self.action_running:
             self._show_toast("Another action is still running.")
             return
         cmd = reason_command(pkg.name, as_dep)
@@ -711,14 +717,18 @@ class ApplyMixin:
         self.apply_btn.set_sensitive(True)
         self._update_footer()
         # Updates always show their diff. A new install only interrupts when the check found
-        # something dangerous, unless "review before installing" is on: a quiet check should not
-        # slow down every AUR install for someone who did not ask for the review.
+        # something dangerous or could not be run, unless "review before installing" is on: a
+        # quiet check should not slow down every AUR install for someone who did not ask for the
+        # review, but a check that did not happen must never look like one that found nothing.
         always = get_setting("pkgbuild_review_install")
-        shown = [
-            r
-            for r in reviews
-            if not r.get("new_install") or always or worst_tier(r.get("findings", [])) == RED
-        ]
+
+        def must_show(r: dict) -> bool:
+            if not r.get("new_install") or always:
+                return True
+            could_not_check = r.get("error") or r.get("scan_failed")
+            return bool(could_not_check) or worst_tier(r.get("findings", [])) == RED
+
+        shown = [r for r in reviews if must_show(r)]
         if not shown:
             self._toast_new_install_check(reviews)
             self._do_apply(sel)
@@ -730,13 +740,9 @@ class ApplyMixin:
 
     def _toast_new_install_check(self, reviews: list):
         """Say that new AUR installs were checked, so that a quiet check does not look like no
-        check at all."""
+        check at all. (A check that failed is never quiet: its review window is shown instead.)"""
         checked = [r for r in reviews if r.get("new_install")]
         if not checked:
-            return
-        failed = [r["name"] for r in checked if r.get("error") or r.get("scan_failed")]
-        if failed:
-            self._show_toast(f"Could not check the PKGBUILD of {', '.join(failed[:3])}.")
             return
         names = ", ".join(r["name"] for r in checked[:3]) + ("…" if len(checked) > 3 else "")
         self._show_toast(f"Checked the PKGBUILD of {names}: no suspicious patterns found.")
@@ -956,6 +962,7 @@ class ApplyMixin:
 
         cmds = build_commands(groups, sel, self.all_packages, install_scope)
         if not cmds:
+            self._drop_action_files()  # the askpass folder above was made for nothing
             return
         extra_cmd = provider_command(list(self._provider_extras))
         if extra_cmd:  # the providers picked go in first, so pacman has nothing to ask later
@@ -967,13 +974,75 @@ class ApplyMixin:
         )
         self._start_runner(runner, uses_aur=bool(groups.aur))
 
+    def _drop_action_files(self):
+        """Remove what an action leaves on disk: the folder of the askpass script and the private
+        copy of a package file. Called whenever an action ends or could not start."""
+        for attr in ("_askpass_dir", "_file_tmp_dir"):
+            folder = getattr(self, attr, None)
+            if folder:
+                shutil.rmtree(folder, ignore_errors=True)
+                setattr(self, attr, None)
+
+    def _action_started(self):
+        """A package action begins: show it, and do not let it be quit or suspended meanwhile."""
+        self.action_running = True
+        self.update_spinner.start()
+        self._inhibit_session(True)
+
+    def _action_stopped(self):
+        self.action_running = False
+        self.update_spinner.stop()
+        self._inhibit_session(False)
+
+    def _inhibit_session(self, on: bool):
+        """Ask the session not to log out or suspend while packages are being changed (it shows
+        the reason to the user). Nothing happens when there is no session to ask."""
+        app = self.get_application()
+        if app is None:
+            return
+        if on and not self._inhibit_cookie:
+            flags = Gtk.ApplicationInhibitFlags.LOGOUT | Gtk.ApplicationInhibitFlags.SUSPEND
+            self._inhibit_cookie = app.inhibit(
+                self, flags, "Pakchan is installing, updating or removing packages"
+            )
+        elif not on and self._inhibit_cookie:
+            app.uninhibit(self._inhibit_cookie)
+            self._inhibit_cookie = 0
+
+    def ask_quit_while_busy(self):
+        """Quitting would cut the action short (a package half-installed, the package database
+        left inconsistent), so ask first. Waiting is the default."""
+        self.present()
+        if self._quit_dialog_open:
+            return
+        self._quit_dialog_open = True
+        dlg = Adw.AlertDialog(
+            heading="Packages are still being changed",
+            body="Pakchan is installing, updating or removing packages. Quitting now can "
+            "leave them half-installed and the package database inconsistent. Please wait "
+            "until it has finished.",
+        )
+        dlg.add_response("wait", "Keep Waiting")
+        dlg.add_response("quit", "Quit Anyway")
+        dlg.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_default_response("wait")
+        dlg.set_close_response("wait")
+        dlg.connect("response", self._on_quit_while_busy_response)
+        dlg.present(self)
+
+    def _on_quit_while_busy_response(self, _dlg, response: str):
+        self._quit_dialog_open = False
+        if response == "quit":
+            self._quit_confirmed = True
+            self._quit(force=True)
+
     def _show_apply_progress(self, verb: str, count: int, text: str | None = None):
         self._reason_change = None  # a new action starts: nothing is left over from an old one
         self._run_done = None
         self._failure_hint_possible = False
         self._provider_extras = ()  # the action takes them from here on; nothing is left over
         self.apply_btn.set_sensitive(False)
-        self.update_spinner.start()
+        self._action_started()
         self.update_close_btn.set_sensitive(False)
         text = text or f"{verb} {count} package(s)…"
         self.update_status_lbl.set_text(text)
@@ -1008,7 +1077,8 @@ class ApplyMixin:
     def _on_vte_spawned(self, terminal, pid, error):
         if error:
             self.update_status_lbl.set_text(f"Failed to start update: {error}")
-            self.update_spinner.stop()
+            self._action_stopped()
+            self._drop_action_files()
             self.update_close_btn.set_sensitive(True)
             self.apply_btn.set_sensitive(True)
             return
@@ -1054,12 +1124,14 @@ class ApplyMixin:
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
                 text=True,
+                errors="replace",  # a byte that is not UTF-8 in a build log must not end the reader
                 bufsize=1,
                 start_new_session=True,
             )
         except (OSError, ValueError, subprocess.SubprocessError) as e:
             self.update_status_lbl.set_text(f"Failed to start update: {e}")
-            self.update_spinner.stop()
+            self._action_stopped()
+            self._drop_action_files()
             self.update_close_btn.set_sensitive(True)
             self.apply_btn.set_sensitive(True)
             return
@@ -1120,16 +1192,10 @@ class ApplyMixin:
         self.update_expand_btn.set_tooltip_text("Hide details")
 
     def _update_finished(self, status: int):
-        self.update_spinner.stop()
+        self._action_stopped()
         self.update_close_btn.set_sensitive(True)
         self.apply_btn.set_sensitive(True)
-        askpass_dir = getattr(self, "_askpass_dir", None)
-        if askpass_dir:
-            shutil.rmtree(askpass_dir, ignore_errors=True)
-            self._askpass_dir = None
-        if self._file_tmp_dir:  # the private copy of a package file that was just installed
-            shutil.rmtree(self._file_tmp_dir, ignore_errors=True)
-            self._file_tmp_dir = None
+        self._drop_action_files()
         change, self._reason_change = self._reason_change, None
         if change is not None:  # only a flag was changed: no package list reload needed
             self._finish_reason_change(change[0], change[1], status)
