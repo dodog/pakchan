@@ -230,4 +230,15 @@ check(
     <= set(filter(None, entry.get("MimeType", "").split(";"))),
 )
 
+# ---- One version: the About dialog and the user agent use APP_VERSION, which is the package's
+pkgver = next(
+    line.split("=", 1)[1]
+    for line in (ROOT / "PKGBUILD").read_text().splitlines()
+    if line.startswith("pkgver=")
+)
+check(
+    f"APP_VERSION ({pk.APP_VERSION}) is the PKGBUILD's pkgver ({pkgver})",
+    pkgver == pk.APP_VERSION,
+)
+
 check.finish()

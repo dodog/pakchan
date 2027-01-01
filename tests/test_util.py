@@ -66,4 +66,18 @@ check("run: a file that cannot be executed gives 126, not an exception", rc == 1
 out, err, rc = pk.run([sys.executable, "-c", "import time; time.sleep(5)"], timeout=1)
 check("run: a timeout gives (empty, 'timeout', 1)", (out, err, rc) == ("", "timeout", 1))
 
+# ---- config_home: where the settings, the GitHub token and the autostart entry live
+saved_home = os.environ.get("XDG_CONFIG_HOME")
+os.environ["XDG_CONFIG_HOME"] = "/tmp/xdg-test"
+check("config_home: $XDG_CONFIG_HOME when it is set", pk.config_home() == Path("/tmp/xdg-test"))
+os.environ["XDG_CONFIG_HOME"] = ""
+check(
+    "config_home: an empty $XDG_CONFIG_HOME counts as not set",
+    pk.config_home() == Path.home() / ".config",
+)
+os.environ.pop("XDG_CONFIG_HOME")
+check("config_home: otherwise ~/.config", pk.config_home() == Path.home() / ".config")
+if saved_home is not None:
+    os.environ["XDG_CONFIG_HOME"] = saved_home
+
 check.finish()
