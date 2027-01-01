@@ -60,7 +60,6 @@ class PakchanApp(Adw.Application):
         self.win: PakchanWindow | None = None
         self.tray: TrayIcon | None = None
         self._held = False  # kept alive by the tray while the window is hidden
-        self._tray_grace = 0  # timer: how long a vanished tray may stay away
         self._after_activate = ""  # next activation should also do ("updates")
         self._hidden_start = False
         self.add_main_option(
@@ -122,33 +121,14 @@ class PakchanApp(Adw.Application):
             self._drop_tray()
 
     def _tray_host_changed(self, active: bool):
-        if active:
-            self._cancel_tray_grace()
-            if not self._held:
-                self.hold()
-                self._held = True
-        elif self._held and not self._tray_grace:
-            # The tray can vanish for a moment (screen lock, shell restart): wait before
-            # showing the window, so a hidden window does not pop up each time.
-            self._tray_grace = GLib.timeout_add_seconds(20, self._tray_gone)
-
-    def _cancel_tray_grace(self):
-        if self._tray_grace:
-            GLib.source_remove(self._tray_grace)
-            self._tray_grace = 0
-
-    def _tray_gone(self):
-        self._tray_grace = 0
-        if self._held and not (self.tray is not None and self.tray.registered):
-            log.warning("the tray did not come back, showing the window")
-            self._drop_tray()
-            if self.win is not None and not self.win.get_visible():
-                self.win.present()  # don't leave a hidden window nobody can reach
-        return False
+        # The tray is gone while the screen is locked, so a hidden window stays hidden
+        # when it vanishes. Starting Pakchan again shows the window.
+        if active and not self._held:
+            self.hold()
+            self._held = True
 
     def _drop_tray(self):
         """Stop being kept alive by the tray."""
-        self._cancel_tray_grace()
         if self._held:
             self._held = False
             self.release()
@@ -225,6 +205,8 @@ class PakchanWindow(
         if self.action_running and not self._quit_confirmed:
             self.ask_quit_while_busy()  # closing now ends the app, and the action with it
             return True
+        if hasattr(app, "_drop_tray"):
+            app._drop_tray()  # a real close: don't stay running without a window
         return False
 
     def _quit(self, force: bool = False):
