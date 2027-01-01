@@ -5,11 +5,10 @@ import json
 import logging
 import re
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
-from ..config import max_versions
+from ..config import APP_VERSION, max_versions
 from ..model import Package
 from ..net import (
     FETCH_BUDGET_S,
@@ -271,7 +270,7 @@ def fetch_changelog_snap(pkg: Package) -> dict:
     snap_info: dict = {}
     store_url = None
     headers = {
-        "User-Agent": "Pakchan/2.0",
+        "User-Agent": f"Pakchan/{APP_VERSION}",
         "Snap-Device-Series": "16",
         "Snap-Device-Architecture": "amd64",
     }
@@ -365,7 +364,7 @@ def _cache_usable(cached: dict, target: str) -> bool:
 
 
 def fetch_changelog(pkg: Package) -> dict:
-    """Fix #6/#11: keyed by repo:name, respects expiry."""
+    """The changelog of a package: from the cache while that is good, else looked up."""
     key = pkg.cl_key
     target = pkg.new_version or pkg.version
     entry = cl_cache_get(key)

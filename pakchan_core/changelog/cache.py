@@ -60,7 +60,7 @@ def cl_db_flush(force: bool = False):
 
 
 def cl_cache_get(key: str) -> dict | None:
-    """Fix #6: entries older than the cache lifetime setting are marked stale."""
+    """The cached entry, marked stale when it is older than the cache lifetime setting."""
     entry = CL_DB.get(key)
     if not entry:
         return None

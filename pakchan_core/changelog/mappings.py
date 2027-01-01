@@ -6,9 +6,7 @@ import os
 import re
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from ..config import CACHE_DIR, MAPPINGS_CACHE, MAPPINGS_URL
 from ..net import http_get

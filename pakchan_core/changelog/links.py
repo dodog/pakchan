@@ -1,9 +1,7 @@
 """Links for a package: its source page, the submit form and the pre-filled issue report."""
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 
 
 def resolve_source_url(changelog: dict, pkg=None) -> str | None:

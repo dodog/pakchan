@@ -1,9 +1,7 @@
 """Finding the upstream repository of a package (homepage, URLs), trying it, and getting its changelog."""
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from ..net import http_get
 from ..util import dbg
