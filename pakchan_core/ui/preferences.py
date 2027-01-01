@@ -183,6 +183,7 @@ class PrefsMixin:
         review.add(install_row)
         sources.add(review)
 
+        notes = new_page("changelogs", "Changelogs", "document-open-recent-symbolic")
         helps = Adw.PreferencesGroup(
             title="Help other users",
             description=(
@@ -198,9 +199,8 @@ class PrefsMixin:
         submit_btn.connect("clicked", lambda _b: self._on_submit_source(None, None))
         submit_row.add_suffix(submit_btn)
         helps.add(submit_row)
-        sources.add(helps)
+        notes.add(helps)
 
-        notes = new_page("changelogs", "Changelogs", "document-open-recent-symbolic")
         group = Adw.PreferencesGroup(title="Changelogs")
         group.add(
             self._combo_pref(
