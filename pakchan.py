@@ -367,7 +367,7 @@ class PakchanWindow(
 
         root.append(hb)
 
-        # Fix #19: sync_names warning banner (hidden by default)
+        # Warning banner for when the sync databases could not be read (hidden by default)
         self.sync_banner = Adw.Banner(
             title=(
                 "⚠ Official sync DB could not be read. "
@@ -480,8 +480,6 @@ class PakchanWindow(
 
     # ── Package rows ──────────────────────────────────────────────────────────
 
-    # ── Package rows ──────────────────────────────────────────────────────────
-
     def _copy_text_to_clipboard(self, text: str):
         self.get_clipboard().set(text)
         self.footer.set_text(f"Copied “{text}” to clipboard.")
@@ -513,7 +511,7 @@ class PakchanWindow(
 
 
 def _on_exit():
-    """Fix #2: Flush changelog DB on clean exit."""
+    """Save the changelog cache on a clean exit."""
     cl_db_flush(force=True)
 
 

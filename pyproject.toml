@@ -35,6 +35,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # GSK_RENDERER must be set before gi is imported, so some imports follow code.
 "pakchan.py" = ["E402"]
+# A program of its own (the password window of SUDO_ASKPASS): it picks the GTK versions itself.
+"pakchan_core/ui/askpass_gtk.py" = ["E402"]
 "tests/*" = ["E402", "B011", "T201", "BLE001"]
 
 # Type checking: `mypy` (reads this section). Lenient on purpose: untyped functions are not checked
