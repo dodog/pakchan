@@ -1,10 +1,9 @@
 """Settings (the settings file and its values) and where the cache files live."""
 
 import json
-import os
 from pathlib import Path
 
-from .util import dbg, write_text_atomic
+from .util import config_home, dbg, write_text_atomic
 
 MAPPINGS_URL = "https://raw.githubusercontent.com/dodog/pakchan/refs/heads/main/data/mappings.json"
 
@@ -14,10 +13,10 @@ MAPPINGS_CACHE = CACHE_DIR / "mappings.json"
 
 CHANGELOG_DB = CACHE_DIR / "changelogs.json"
 
+# Shown in the About dialog and sent in the user agent.
+APP_VERSION = "2.3.1"
 
-_SETTINGS_FILE = (
-    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "pakchan" / "settings.json"
-)
+_SETTINGS_FILE = config_home() / "pakchan" / "settings.json"
 
 _THEMES = ("system", "light", "dark")
 

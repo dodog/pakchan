@@ -70,5 +70,5 @@ class Package:
 
     @property
     def cl_key(self) -> str:
-        """Unique cache key — fix #11."""
+        """The key of a package in the changelog cache: the same name can exist in two sources."""
         return f"{self.repo}:{self.name}"

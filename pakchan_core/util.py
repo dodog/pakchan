@@ -7,8 +7,22 @@ import shutil
 import signal
 import subprocess
 import threading
+from pathlib import Path
 
 _dbg_local = threading.local()
+
+
+def config_home() -> Path:
+    """The folder for settings and the like: $XDG_CONFIG_HOME, else ~/.config."""
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def bullet_list(items: list, limit: int = 12) -> str:
+    """The first `limit` items as "• item" lines, and how many more there are."""
+    text = "\n".join(f"• {n}" for n in items[:limit])
+    if len(items) > limit:
+        text += f"\n…and {len(items) - limit} more"
+    return text
 
 
 def _dbg_trace() -> list[str]:
@@ -95,7 +109,7 @@ def is_safe_ident(s: str) -> bool:
     return bool(s) and _SAFE_IDENT_RE.fullmatch(s) is not None
 
 
-# Fix #9 — shutil.which() instead of spawning `which`
+# shutil.which() instead of spawning `which`
 # Only a command that was found is remembered. A missing one is looked up again each time, so a
 # tool the user installs while Pakchan is open (yay, flatpak, ...) is seen without a restart.
 _CMD_CACHE: set[str] = set()

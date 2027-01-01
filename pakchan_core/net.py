@@ -13,10 +13,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Optional
 
-from .util import cmd_exists, dbg, run_group
+from .util import cmd_exists, config_home, dbg, dbg_get, dbg_reset, run_group
 
 _GIT_SAFE_OPTS = [
     "-c",
@@ -448,13 +448,36 @@ _HONEST_HEADERS = {"User-Agent": PAKCHAN_UA, "Accept": "*/*"}
 _honest_hosts: set[str] = set()
 
 
+def fetch_parallel(
+    urls: list[str], timeout: int = 12, as_json: bool = False, keep_trace: bool = False
+) -> dict:
+    """Fetch multiple URLs in parallel, return {url: body}."""
+    if not urls:
+        return {}
+    results: dict = {}
+    ctx = fetch_ctx()
+
+    def _one(u: str):
+        budget_local.ctx = ctx
+        dbg_reset()
+        got = (http_get_json if as_json else http_get)(u, timeout)
+        return got, dbg_get()
+
+    with ThreadPoolExecutor(max_workers=min(len(urls), 6)) as ex:
+        futs = {ex.submit(_one, u): u for u in urls}
+        for f in as_completed(futs):
+            results[futs[f]], trace = f.result()
+            if keep_trace:
+                for line in trace:
+                    dbg(line)
+    return results
+
+
 # Optional GitHub API token
 GH_TOKEN_RE = re.compile(r"[A-Za-z0-9_.\-]{20,255}")
 
 
-GH_TOKEN_FILE = (
-    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "pakchan" / "github_token"
-)
+GH_TOKEN_FILE = config_home() / "pakchan" / "github_token"
 
 
 _GH_SAVED = "Pakchan's GitHub token setting"
