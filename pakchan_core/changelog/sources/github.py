@@ -1,9 +1,7 @@
 """Release notes from GitHub: the Atom feed first, then the API."""
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 
 from ...config import max_lines, max_versions

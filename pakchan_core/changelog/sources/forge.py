@@ -3,26 +3,20 @@
 import re
 import tempfile
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
 from ...config import max_lines, max_versions
 from ...net import (
     GIT_BUDGET_S,
-    budget_local,
-    fetch_ctx,
+    fetch_parallel,
     host_is_down,
-    http_get,
-    http_get_json,
     is_bot_protection_page,
     note_incomplete,
     note_net_failure,
     run_git,
 )
-from ...util import cmd_exists, dbg, dbg_get, dbg_reset
+from ...util import cmd_exists, dbg
 from ...versions import (
     drop_prereleases,
     extract_version_from_tag,
@@ -41,32 +35,6 @@ from ..parsers import (
     scrape_github_raw_changelog,
     scrape_text_file,
 )
-
-
-def fetch_parallel(
-    urls: list[str], timeout: int = 12, as_json: bool = False, keep_trace: bool = False
-) -> dict:
-    """Fetch multiple URLs in parallel, return {url: body}."""
-    if not urls:
-        return {}
-    results: dict = {}
-    ctx = fetch_ctx()
-
-    def _one(u: str):
-        budget_local.ctx = ctx
-        dbg_reset()
-        got = (http_get_json if as_json else http_get)(u, timeout)
-        return got, dbg_get()
-
-    with ThreadPoolExecutor(max_workers=min(len(urls), 6)) as ex:
-        futs = {ex.submit(_one, u): u for u in urls}
-        for f in as_completed(futs):
-            results[futs[f]], trace = f.result()
-            if keep_trace:
-                for line in trace:
-                    dbg(line)
-    return results
-
 
 _GIT_FIRST_HOSTS = {"invent.kde.org", "source.kde.org"}
 

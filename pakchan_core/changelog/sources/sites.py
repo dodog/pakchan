@@ -1,12 +1,10 @@
 """Release notes from custom pages, Mozilla's release notes and generic release pages."""
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from ...config import max_lines, max_versions
-from ...net import http_get, http_get_json
+from ...net import fetch_parallel, http_get, http_get_json
 from ...util import dbg
 from ...versions import strip_pacman_epoch_pkgrel, tag_selection_key
 from ..parsers import (
@@ -26,7 +24,7 @@ from ..release_pages import (
     scrape_index_links_for_versions,
     scrape_table_rows_for_versions,
 )
-from .forge import fetch_parallel, forge_releases
+from .forge import forge_releases
 
 
 def scrape_custom(pkg_name: str, entry: dict, target_version: str = "") -> dict | None:
