@@ -1,9 +1,7 @@
 """Listing installed packages from every source, and filling in one package's details."""
 
 import os
-import urllib.error
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -181,10 +179,7 @@ def _load_pacman_aur(local_db: dict, sync_names: set, sync_full: dict | None = N
             repo = "aur"
             new_ver = aur_pending.get(name, "")
         raw_size = info.get("size", "")
-        try:
-            size_bytes = int(raw_size) if raw_size else 0
-        except ValueError:
-            size_bytes = 0
+        size_bytes = _to_int(raw_size)
         icon_name, display_name = desktop_info.get(name, ("", ""))
         pkgs.append(
             Package(

@@ -9,12 +9,7 @@ Version limits (`foo>=2`) are ignored, as in the "Required by" calculation, and 
 dependencies of packages that pacman reaches only through an earlier provider.
 """
 
-import re
-
-
-def _dep_name(entry: str) -> str:
-    """The name in a dependency such as 'glibc>=2.38' or 'libfoo.so=1-64'."""
-    return re.split(r"[<>=]", entry, maxsplit=1)[0].strip()
+from .local_db import dep_name
 
 
 def provider_index(sync_full: dict) -> dict[str, list[str]]:
@@ -23,7 +18,7 @@ def provider_index(sync_full: dict) -> dict[str, list[str]]:
     index: dict[str, list[str]] = {}
     for name, info in sync_full.items():
         for entry in info.get("provides", "").split(","):
-            provided = _dep_name(entry)
+            provided = dep_name(entry)
             if provided and provided != name:
                 index.setdefault(provided, []).append(name)
     return index
@@ -36,7 +31,7 @@ def satisfied_names(installed: list) -> set[str]:
     have: set[str] = set()
     for name, provides in installed:
         have.add(name)
-        have.update(p for p in (_dep_name(e) for e in (provides or "").split(",")) if p)
+        have.update(p for p in (dep_name(e) for e in (provides or "").split(",")) if p)
     return have
 
 
@@ -61,7 +56,7 @@ def provider_choices(
     seen: set[str] = set()
     for name in wanted:
         for entry in sync_full.get(name, {}).get("depends", "").split(","):
-            dep = _dep_name(entry)
+            dep = dep_name(entry)
             if not dep or dep in seen or dep in satisfied or dep in sync_full:
                 continue  # met already, or a package of that name: pacman takes it unasked
             providers = index.get(dep, [])

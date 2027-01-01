@@ -9,8 +9,7 @@ import re
 import shutil
 import tempfile
 
-from ..util import run, run_group
-from .pkgbuild import bullet_list
+from ..util import bullet_list, run, run_group
 
 log = logging.getLogger("pakchan.package-file")
 

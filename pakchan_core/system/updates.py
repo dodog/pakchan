@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..config import get_setting
 from ..util import cmd_exists, run, run_group
+from .local_db import dep_name
 
 log = logging.getLogger("pakchan.remove-preview")
 upd_log = logging.getLogger("pakchan.updates")
@@ -76,7 +77,7 @@ def _pending_pacman_updates_online() -> dict | None:
 
 
 def _pending_aur_updates_online(helper: str) -> dict | None:
-    """Fix #10: use correct flags per helper."""
+    """The AUR updates online; yay and paru need different flags."""
     cmd = ["yay", "-Qua", "--aur"] if helper == "yay" else [helper, "-Qua"]
     out, err, rc = run_group(cmd, timeout=45)
     if rc == 0:
@@ -250,3 +251,30 @@ def pacman_removal_preview(names: list) -> tuple:
         return None, problem or ["other installed packages still need them"]
     log.warning("could not run (exit %s): %s", rc, err[-200:])
     return None, None
+
+
+def needed_lines(sel: list, items: list | None, all_packages: list, sync_full: dict) -> list:
+    """The packages pacman pulls in beyond the selection, one line each: old and new version,
+    and which selected package needs it (with the version it asks for) when that is known.
+    items: the (name, version) pairs that the dry run of the install listed."""
+    if not items:
+        return []
+    chosen = {p.name for p in sel if p.repo == "pacman" and not p.marked_remove}
+    installed = {p.name: p.version for p in all_packages if p.repo == "pacman"}
+    wanted: dict[str, list] = {}
+    for name in sorted(chosen):
+        for dep in sync_full.get(name, {}).get("depends", "").split(","):
+            dep = dep.strip()
+            if needed := dep_name(dep):
+                wanted.setdefault(needed, []).append((name, dep))
+    lines = []
+    for name, version in items:
+        if name in chosen:
+            continue
+        old = installed.get(name)
+        text = f"{name} {old} → {version}" if old else f"{name} {version} (new)"
+        if name in wanted:
+            who, req = wanted[name][0]
+            text += f" — needed by {who}" + (f": {req}" if req != name else "")
+        lines.append(text)
+    return lines

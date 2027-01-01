@@ -8,13 +8,12 @@ import sqlite3
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
 from pathlib import Path
 
-from ..config import CACHE_DIR
+from ..config import APP_VERSION, CACHE_DIR
 from ..net import MAX_AUR_GZ_BYTES, MAX_AUR_JSON_BYTES, gunzip_capped, read_capped
 from ..util import run_group
 
@@ -287,7 +286,7 @@ def _refresh_aur_meta_locked(force: bool = False):
     log.info("fetching %s …", AUR_META_URL)
     new_gz = AUR_META_CACHE.with_name(AUR_META_CACHE.name + ".new")
     try:
-        req = urllib.request.Request(AUR_META_URL, headers={"User-Agent": "Pakchan/2.0"})
+        req = urllib.request.Request(AUR_META_URL, headers={"User-Agent": f"Pakchan/{APP_VERSION}"})
         with urllib.request.urlopen(req, timeout=30) as r:
             gz_bytes = read_capped(r, MAX_AUR_GZ_BYTES)
         if not gz_bytes:

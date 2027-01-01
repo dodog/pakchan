@@ -82,7 +82,7 @@ def read_local_db() -> dict:
     return pkgs
 
 
-def _dep_name(entry: str) -> str:
+def dep_name(entry: str) -> str:
     """The name in a dependency such as 'glibc>=2.38' or 'libfoo.so=1-64'."""
     return re.split(r"[<>=]", entry, maxsplit=1)[0].strip()
 
@@ -98,17 +98,17 @@ def reverse_deps(local_db: dict) -> tuple[dict, dict]:
     for name, info in local_db.items():
         providers.setdefault(name, set()).add(name)
         for entry in info.get("provides", "").split(","):
-            if provided := _dep_name(entry):
+            if provided := dep_name(entry):
                 providers.setdefault(provided, set()).add(name)
     required: dict[str, set[str]] = {}
     optional: dict[str, set[str]] = {}
     for name, info in local_db.items():
         for entry in info.get("depends", "").split(","):
-            for target in providers.get(_dep_name(entry), ()):
+            for target in providers.get(dep_name(entry), ()):
                 if target != name:
                     required.setdefault(target, set()).add(name)
         for line in info.get("optdepends", "").splitlines():
-            for target in providers.get(_dep_name(line.split(":", 1)[0]), ()):
+            for target in providers.get(dep_name(line.split(":", 1)[0]), ()):
                 if target != name:
                     optional.setdefault(target, set()).add(name)
     return (

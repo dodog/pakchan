@@ -5,9 +5,7 @@ import logging
 import re
 import shutil
 import tempfile
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -367,10 +365,3 @@ def security_lines(reviews: list) -> list:
     if checked and not lines:
         return pkgscan.summary_lines([])
     return lines
-
-
-def bullet_list(items: list, limit: int = 12) -> str:
-    text = "\n".join(f"• {n}" for n in items[:limit])
-    if len(items) > limit:
-        text += f"\n…and {len(items) - limit} more"
-    return text
