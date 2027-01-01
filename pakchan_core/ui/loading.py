@@ -126,7 +126,7 @@ class LoadingMixin:
         # Cached "available to install" results are now stale
         self._available_cache: dict = {}
         self.search_extra_results: list = []
-        # Fix #19
+        # Show the banner when the sync databases could not be read
         self.sync_banner.set_revealed(not sync_ok and bool(pkgs))
         self._packages_loaded = True
 

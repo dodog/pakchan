@@ -11,6 +11,7 @@ from ..changelog import mappings
 from ..changelog.cache import cl_cache_clear
 from ..changelog.links import ISSUES_URL, SUBMIT_PAGE_URL
 from ..config import (
+    APP_VERSION,
     CACHE_DIR,
     CHANGELOG_DB,
     MAPPINGS_URL,
@@ -322,7 +323,7 @@ class PrefsMixin:
         """Show About dialog."""
         dlg = Adw.AboutDialog()
         dlg.set_application_name("Pakchan")
-        dlg.set_version("2.3.1")
+        dlg.set_version(APP_VERSION)
         dlg.set_comments(
             "A PAMAC-like package manager for Manjaro/Arch Linux "
             "with real changelogs for Pacman, AUR, Flatpak, and Snap."

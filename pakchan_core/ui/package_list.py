@@ -128,14 +128,14 @@ class ListMixin:
         sb.connect("clicked", lambda _: self._do_search())
         tb.append(sb)
 
-        # Fix #16: sort dropdown
+        # Sort order
         self.sort_drop = Gtk.DropDown.new_from_strings(SORT_OPTIONS)
         self.sort_drop.set_selected(SORT_OPTIONS.index(self.current_sort))
         self.sort_drop.set_tooltip_text("Sort order")
         self.sort_drop.connect("notify::selected", self._on_sort_changed)
         tb.append(self.sort_drop)
 
-        # Fix #15: select-all hidden when not in updates view
+        # Select all is only shown in the Updates view
         self.sel_all = Gtk.CheckButton(label="Select all")
         self.sel_all.connect("toggled", self._on_select_all)
         self.sel_all.set_visible(False)

@@ -10,7 +10,6 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..config import get_setting
 from ..system.apply_plan import (
-    build_runner,
     file_install_command,
     flatpak_file_command,
     refresh_command,
@@ -25,9 +24,8 @@ from ..system.local_file import (
     pkg_file_info,
     stage_package_file,
 )
-from ..system.pkgbuild import bullet_list
 from ..system.updates import pacman_file_preview
-from ..util import cmd_exists
+from ..util import bullet_list, cmd_exists
 
 log = logging.getLogger("pakchan.actions")
 
@@ -224,14 +222,14 @@ class SystemActionsMixin:
             self._drop_file_tmp()
             self._show_toast("That file name cannot be used.")
             return
-        if self.action_running:
+        if self._busy_toast():
             self._drop_file_tmp()  # the private copy made for this install is not needed now
-            self._show_toast("Another action is still running.")
             return
-        self._show_apply_progress("Installing", 1, text=f"Installing {Path(path).name}…")
-        self._failure_hint_possible = True  # a file can need newer packages than the system has
-        # The folder is removed when the command ends, and the usual reload follows
-        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+        # The folder is removed when the command ends, and the usual reload follows. A file can
+        # need newer packages than the system has, hence the hint when it fails.
+        self._run_single(
+            cmd, "Installing", 1, text=f"Installing {Path(path).name}…", failure_hint=True
+        )
 
     # ── Install a Flatpak file (.flatpakref or .flatpak bundle) ──────────────
 
@@ -313,13 +311,11 @@ class SystemActionsMixin:
             self._drop_file_tmp()
             self._show_toast("That file cannot be installed.")
             return
-        if self.action_running:
+        if self._busy_toast():
             self._drop_file_tmp()
-            self._show_toast("Another action is still running.")
             return
-        self._show_apply_progress("Installing", 1, text=f"Installing {Path(copy).name}…")
         # The folder is removed when the command ends, and the usual reload follows
-        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+        self._run_single(cmd, "Installing", 1, text=f"Installing {Path(copy).name}…")
 
     # ── Refresh the package databases ─────────────────────────────────────────
 
@@ -340,12 +336,15 @@ class SystemActionsMixin:
             self._do_refresh_databases()
 
     def _do_refresh_databases(self):
-        if self.action_running:
-            self._show_toast("Another action is still running.")
+        if self._busy_toast():
             return
-        self._show_apply_progress("", 0, text="Refreshing the package databases…")
-        self._run_done = self._refresh_pacman_done
-        self._start_runner(build_runner([refresh_command()], ""), uses_aur=False)
+        self._run_single(
+            refresh_command(),
+            "",
+            0,
+            text="Refreshing the package databases…",
+            done=self._refresh_pacman_done,
+        )
 
     def _refresh_pacman_done(self, status: int):
         if status != 0:

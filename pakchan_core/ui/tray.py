@@ -8,7 +8,7 @@ from typing import ClassVar
 
 from gi.repository import Gio, GLib
 
-from ..util import dbg
+from ..util import config_home, dbg
 
 log = logging.getLogger("pakchan.tray")
 
@@ -16,11 +16,7 @@ APP_ID = "sk.mayday.pakchan"
 
 
 def autostart_file() -> Path:
-    return (
-        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-        / "autostart"
-        / f"{APP_ID}.desktop"
-    )
+    return config_home() / "autostart" / f"{APP_ID}.desktop"
 
 
 def set_autostart(enabled: bool) -> bool:

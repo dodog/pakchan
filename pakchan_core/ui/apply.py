@@ -1,12 +1,9 @@
 """Installing, updating and removing: confirmation, review, terminal."""
 
 import logging
-import os
 import re
-import shlex
 import shutil
 import subprocess
-import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,19 +23,24 @@ from ..system.apply_plan import (
     reason_command,
     unsafe_packages,
 )
-from ..system.aur import aur_info
+from ..system.askpass import make_askpass_script
+from ..system.conflicts import classify_batch_conflicts
 from ..system.flatpak_remotes import flatpak_remote_scopes, resolve_install_scopes
 from ..system.pkgbuild import (
     aur_pkgbuild_review,
-    bullet_list,
     local_build_date,
     review_lines,
     security_lines,
 )
 from ..system.pkgscan import RED, worst_tier
 from ..system.providers import provider_choices, provider_index, satisfied_names
-from ..system.updates import pacman_install_preview, pacman_removal_preview, pacman_selection
-from ..util import aur_helper
+from ..system.updates import (
+    needed_lines,
+    pacman_install_preview,
+    pacman_removal_preview,
+    pacman_selection,
+)
+from ..util import aur_helper, bullet_list
 from .common import classify_selection
 
 log = logging.getLogger("pakchan")
@@ -67,160 +69,10 @@ except (ImportError, ValueError):
 _HAVE_VTE = Vte is not None
 
 
-# Minimal self-contained SUDO_ASKPASS fallback
-_ASKPASS_GTK_SCRIPT = """#!/usr/bin/env python3
-import os
-import pwd
-import sys
-import gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
-
-CSS = (b"button.pk-cancel { color: @error_color; }\\n"
-       b".pk-avatar { background: alpha(@window_fg_color, 0.15); border-radius: 40px; }\\n")
-
-
-def login_name():
-    try:
-        return pwd.getpwuid(os.getuid()).pw_name
-    except KeyError:
-        return os.environ.get("USER", "")
-
-
-def display_name():
-    # The login name, like the system password dialog shows
-    return login_name()
-
-
-def user_picture():
-    # The picture of the login screen: ~/.face (GNOME, Xfce), ~/.face.icon (KDE), or the one
-    # the accounts service keeps
-    paths = [os.path.expanduser("~/.face"), os.path.expanduser("~/.face.icon"),
-             os.path.join("/var/lib/AccountsService/icons", login_name())]
-    for path in paths:
-        if os.path.isfile(path):
-            try:
-                return Gdk.Texture.new_from_filename(path)
-            except Exception:
-                continue
-    return None
-
-
-class AskpassApp(Adw.Application):
-    def __init__(self):
-        super().__init__(application_id="com.pakchan.askpass",
-                          flags=Gio.ApplicationFlags.NON_UNIQUE)
-        self.connect("activate", self.on_activate)
-        self.cancelled = False
-
-    def on_activate(self, app):
-        css = Gtk.CssProvider()
-        css.load_from_bytes(GLib.Bytes.new(CSS))
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-
-        self.win = Adw.ApplicationWindow(application=app)
-        self.win.set_title("Authentication Required")
-        self.win.set_default_size(420, -1)
-        self.win.set_resizable(False)
-        self.win.connect("close-request", self.on_close_request)
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.set_margin_top(28)
-        box.set_margin_bottom(20)
-        box.set_margin_start(24)
-        box.set_margin_end(24)
-
-        heading = Gtk.Label(label="Authentication Required")
-        heading.add_css_class("title-1")
-        box.append(heading)
-
-        message = Gtk.Label(label="Authentication is needed to change packages on this system.")
-        message.set_wrap(True)
-        message.set_justify(Gtk.Justification.CENTER)
-        message.set_max_width_chars(38)
-        message.set_margin_top(4)
-        box.append(message)
-
-        picture = user_picture()
-        if picture is not None:
-            avatar = Adw.Avatar(size=80, text="", show_initials=False)
-            avatar.set_custom_image(picture)
-        else:
-            # A plain grey circle with the standard person icon, like the system dialog
-            avatar = Gtk.Box()
-            avatar.add_css_class("pk-avatar")
-            avatar.set_size_request(80, 80)
-            icon = Gtk.Image.new_from_icon_name("avatar-default-symbolic")
-            icon.set_pixel_size(44)
-            icon.set_hexpand(True)
-            icon.set_halign(Gtk.Align.CENTER)
-            icon.set_valign(Gtk.Align.CENTER)
-            avatar.append(icon)
-        avatar.set_halign(Gtk.Align.CENTER)
-        avatar.set_margin_top(14)
-        box.append(avatar)
-
-        name = Gtk.Label(label=display_name())
-        name.add_css_class("heading")
-        box.append(name)
-
-        self.entry = Gtk.PasswordEntry()
-        self.entry.set_property("placeholder-text", "Password")
-        self.entry.set_show_peek_icon(True)
-        self.entry.set_margin_top(6)
-        self.entry.connect("activate", lambda *_a: self.submit_password())
-        box.append(self.entry)
-
-        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        buttons.set_homogeneous(True)
-        buttons.set_margin_top(28)
-        cancel_btn = Gtk.Button(label="Cancel")
-        cancel_btn.add_css_class("pill")
-        cancel_btn.add_css_class("pk-cancel")
-        cancel_btn.connect("clicked", lambda *_a: self.cancel())
-        ok_btn = Gtk.Button(label="Authenticate")
-        ok_btn.add_css_class("pill")
-        ok_btn.add_css_class("suggested-action")
-        ok_btn.connect("clicked", lambda *_a: self.submit_password())
-        buttons.append(cancel_btn)
-        buttons.append(ok_btn)
-        box.append(buttons)
-
-        # No title bar: the empty parts of the window move it
-        handle = Gtk.WindowHandle()
-        handle.set_child(box)
-        self.win.set_content(handle)
-        self.win.present()
-        self.entry.grab_focus()
-
-    def on_close_request(self, *_a):
-        self.cancel()
-        return True
-
-    def cancel(self):
-        self.cancelled = True
-        self.quit()
-
-    def submit_password(self):
-        sys.stdout.write(self.entry.get_text() + "\\n")
-        sys.stdout.flush()
-        self.quit()
-
-app = AskpassApp()
-app.run(None)
-sys.exit(1 if app.cancelled else 0)
-"""
-
-
 # Strip ANSI codes from raw pty output for the no-Vte fallback view
 _ANSI_ESCAPE_RE = re.compile(
     r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
 )
-
-
-_VER_OP_RE = re.compile(r"[<>=].*$")
 
 
 class ApplyMixin:
@@ -249,16 +101,13 @@ class ApplyMixin:
 
     def _set_install_reason(self, pkg: Package, as_dep: bool):
         """Mark an installed pacman/AUR package as a dependency or as explicitly installed."""
-        if self.action_running:
-            self._show_toast("Another action is still running.")
+        if self._busy_toast():
             return
         cmd = reason_command(pkg.name, as_dep)
         if cmd is None:
             self._show_toast(f"Skipped a package with an unsafe name: {pkg.name[:60]!r}")
             return
-        self._show_apply_progress("Marking", 1)
-        self._reason_change = (pkg, as_dep)  # after _show_apply_progress, which clears it
-        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+        self._run_single(cmd, "Marking", 1, reason_change=(pkg, as_dep))
 
     def _finish_reason_change(self, pkg: Package, as_dep: bool, status: int):
         if status != 0:
@@ -285,33 +134,9 @@ class ApplyMixin:
             else:  # it left this list (Orphans -> Explicit): nothing stays selected
                 self._clear_detail()
 
-    def _pkg_conflicts(self, pkg: Package) -> set:
-        """Bare package names this package declares in Conflicts=."""
-        info = None
-        if pkg.repo == "pacman":
-            info = self.pacman_sync_full.get(pkg.name)
-        elif pkg.repo == "aur":
-            info = aur_info(pkg.name)
-        if not info:
-            return set()
-        raw = info.get("conflicts", "")
-        return {_VER_OP_RE.sub("", c).strip() for c in raw.split(",") if c.strip()}
-
     def _classify_batch_conflicts(self, sel: list):
-        """Checks each package about to be installed against its declared conflicts."""
-        installs = [p for p in sel if not p.installed]
-        removals = {p.name for p in sel if p.marked_remove}
-        installed_names = {p.name for p in self.all_packages if p.installed}
-        resolved, unresolved = [], []
-        for p in installs:
-            for c in self._pkg_conflicts(p):
-                if c == p.name:
-                    continue  # a package can't conflict with itself
-                if c in removals:
-                    resolved.append((p, c))
-                elif c in installed_names:
-                    unresolved.append((p, c))
-        return resolved, unresolved
+        """(resolved, unresolved) conflicts of the packages about to be installed."""
+        return classify_batch_conflicts(sel, self.all_packages, self.pacman_sync_full)
 
     def _build_update_panel(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -486,38 +311,12 @@ class ApplyMixin:
             dlg.present(self)
             return False
         choices = self._provider_choices_for(sel, items)
-        needed = self._needed_lines(sel, items)
+        needed = needed_lines(sel, items, self.all_packages, self.pacman_sync_full)
         if choices:
             self._show_confirm(sel, extra, needed, choices)
         else:
             self._show_confirm(sel, extra, needed)
         return False
-
-    def _needed_lines(self, sel: list, items: list | None) -> list:
-        """The packages pacman pulls in beyond the selection, one line each: old and new version,
-        and which selected package needs it (with the version it asks for) when that is known."""
-        if not items:
-            return []
-        chosen = {p.name for p in sel if p.repo == "pacman" and not p.marked_remove}
-        installed = {p.name: p.version for p in self.all_packages if p.repo == "pacman"}
-        wanted: dict[str, list] = {}
-        for name in sorted(chosen):
-            for dep in self.pacman_sync_full.get(name, {}).get("depends", "").split(","):
-                dep = dep.strip()
-                dep_name = _VER_OP_RE.sub("", dep).strip()
-                if dep_name:
-                    wanted.setdefault(dep_name, []).append((name, dep))
-        lines = []
-        for name, version in items:
-            if name in chosen:
-                continue
-            old = installed.get(name)
-            text = f"{name} {old} → {version}" if old else f"{name} {version} (new)"
-            if name in wanted:
-                who, req = wanted[name][0]
-                text += f" — needed by {who}" + (f": {req}" if req != name else "")
-            lines.append(text)
-        return lines
 
     def _provider_choices_for(self, sel: list, items: list | None) -> list:
         """The dependencies pacman would have to choose a provider for, from the dry run: only
@@ -866,32 +665,8 @@ class ApplyMixin:
         return win
 
     def _make_askpass_script(self) -> str | None:
-        """graphical password prompt"""
-        try:
-            d = tempfile.mkdtemp(prefix="pakchan-askpass-")
-            gtk_fallback = Path(d) / "askpass_gtk.py"
-            gtk_fallback.write_text(_ASKPASS_GTK_SCRIPT)
-            gtk_fallback.chmod(0o755)
-            env_lines = "\n".join(
-                f"export {var}={shlex.quote(val)}"
-                for var in (
-                    "DISPLAY",
-                    "XAUTHORITY",
-                    "WAYLAND_DISPLAY",
-                    "XDG_RUNTIME_DIR",
-                    "DBUS_SESSION_BUS_ADDRESS",
-                )
-                for val in [os.environ.get(var, "")]
-                if val
-            )
-            script = Path(d) / "askpass"
-            script.write_text(
-                f"#!/bin/sh\n{env_lines}\nexec python3 {shlex.quote(str(gtk_fallback))}\n"
-            )
-            script.chmod(0o755)
-            return str(script)
-        except OSError:
-            return None
+        """The graphical password prompt for the sudo calls of yay and paru."""
+        return make_askpass_script()
 
     def _drop_unsafe_packages(self, sel: list) -> list:
         """Leave out packages whose name must not reach a shell command, and say so."""
@@ -1036,6 +811,31 @@ class ApplyMixin:
             self._quit_confirmed = True
             self._quit(force=True)
 
+    def _busy_toast(self) -> bool:
+        """True, after telling the user, when an action is already running."""
+        if self.action_running:
+            self._show_toast("Another action is still running.")
+        return self.action_running
+
+    def _run_single(
+        self,
+        cmd: str,
+        verb: str,
+        count: int,
+        text: str | None = None,
+        *,
+        done=None,
+        reason_change=None,
+        failure_hint: bool = False,
+    ):
+        """Run one command as an action of its own, in the progress panel. The settings that
+        follow are what only some actions need: _show_apply_progress has just cleared them."""
+        self._show_apply_progress(verb, count, text=text)
+        self._run_done = done  # called with the exit status when the command ends
+        self._reason_change = reason_change  # (package, as_dep) of a change of install reason
+        self._failure_hint_possible = failure_hint  # explain a failure caused by outdated packages
+        self._start_runner(build_runner([cmd], ""), uses_aur=False)
+
     def _show_apply_progress(self, verb: str, count: int, text: str | None = None):
         self._reason_change = None  # a new action starts: nothing is left over from an old one
         self._run_done = None
@@ -1086,7 +886,8 @@ class ApplyMixin:
         self._vte_poll_id = GLib.timeout_add(400, self._poll_vte_status)
 
     def _vte_text(self) -> str:
-        """Fix get_text()"""
+        """The text in the terminal. get_text() is deprecated, so the newer call is used when
+        this Vte has it."""
         term = self.vte_term
         if hasattr(term, "get_text_format") and hasattr(Vte, "Format"):
             return term.get_text_format(Vte.Format.TEXT) or ""
