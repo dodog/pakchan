@@ -8,6 +8,7 @@ from gi.repository import GLib
 
 from ..changelog import mappings
 from ..changelog.mappings import refresh_mappings_bg
+from ..i18n import _, ngettext
 from ..model import Package
 from ..net import is_offline, reset_host_state, set_network_available
 from ..system.aur import refresh_aur_meta_bg
@@ -39,19 +40,24 @@ class LoadingMixin:
         n = len(pool)
         n_upd = sum(1 for p in pool if p.has_update and p.installed)
         checked = self._checked_count()
-        parts = [f"{n} package{'s' if n != 1 else ''}"]
+        parts = [ngettext("{n} package", "{n} packages", n).format(n=n)]
         if flt != "updates" and n_upd:
-            parts.append(f"{n_upd} with updates")
-        if q and self.search_extra_results:
-            parts.append(f"{len(self.search_extra_results)} available to install")
+            parts.append(ngettext("{n} with updates", "{n} with updates", n_upd).format(n=n_upd))
+        n_extra = len(self.search_extra_results)
+        if q and n_extra:
+            parts.append(
+                ngettext("{n} available to install", "{n} available to install", n_extra).format(
+                    n=n_extra
+                )
+            )
         elif q:
-            parts.append("search results")
-        elif flt == "all" and self.search_extra_results:
-            parts.append(f"{len(self.search_extra_results)} popular picks")
+            parts.append(_("search results"))
+        elif flt == "all" and n_extra:
+            parts.append(ngettext("{n} popular pick", "{n} popular picks", n_extra).format(n=n_extra))
         if q and q in self._fp_searching:
-            parts.append("searching Flatpak…")
+            parts.append(_("searching Flatpak…"))
         if checked:
-            parts.append(f"{checked} selected")
+            parts.append(ngettext("{n} selected", "{n} selected", checked).format(n=checked))
         text = " · ".join(parts)
         self.count_lbl.set_text(text)
         self.count_lbl.set_tooltip_text(text)
@@ -66,44 +72,66 @@ class LoadingMixin:
         flt = self.current_filter
         if flt == "installed":
             self.footer.set_text(
-                f"{len(pkgs)} packages total · {n_upd} update{'s' if n_upd != 1 else ''} available"
-                f" · Pacman {n_p}  AUR {n_a}  Flatpak {n_f}  Snap {n_s}"
+                " · ".join(
+                    (
+                        ngettext("{n} package total", "{n} packages total", len(pkgs)).format(
+                            n=len(pkgs)
+                        ),
+                        ngettext("{n} update available", "{n} updates available", n_upd).format(
+                            n=n_upd
+                        ),
+                        f"Pacman {n_p}  AUR {n_a}  Flatpak {n_f}  Snap {n_s}",
+                    )
+                )
             )
         elif flt == "all":
             n_extra = len(self.search_extra_results)
-            self.footer.set_text(
-                f"{len(pkgs)} installed"
-                + (
-                    f" · {n_extra} popular pick{'s' if n_extra != 1 else ''} to explore"
-                    if n_extra
-                    else ""
-                )
-            )
+            text = ngettext("{n} installed", "{n} installed", len(pkgs)).format(n=len(pkgs))
+            if n_extra:
+                text += " · " + ngettext(
+                    "{n} popular pick to explore", "{n} popular picks to explore", n_extra
+                ).format(n=n_extra)
+            self.footer.set_text(text)
         elif flt == "updates":
-            self.footer.set_text(f"{n_upd} pending update{'s' if n_upd != 1 else ''}")
+            self.footer.set_text(
+                ngettext("{n} pending update", "{n} pending updates", n_upd).format(n=n_upd)
+            )
         elif flt == "explicit":
             n_exp = sum(1 for p in pkgs if p.is_explicit)
-            self.footer.set_text(f"{n_exp} explicitly installed (not installed as a dependency)")
+            self.footer.set_text(
+                ngettext(
+                    "{n} explicitly installed (not installed as a dependency)",
+                    "{n} explicitly installed (not installed as a dependency)",
+                    n_exp,
+                ).format(n=n_exp)
+            )
         elif flt == "orphans":
             n_orph = sum(1 for p in pkgs if p.is_orphan)
             self.footer.set_text(
-                f"{n_orph} orphan{'s' if n_orph != 1 else ''}"
-                " — dependencies that nothing needs any more"
+                ngettext(
+                    "{n} orphan — dependencies that nothing needs any more",
+                    "{n} orphans — dependencies that nothing needs any more",
+                    n_orph,
+                ).format(n=n_orph)
             )
         else:
             src_count = sum(1 for p in pkgs if p.repo == flt)
             src_upd = sum(1 for p in pkgs if p.repo == flt and p.has_update)
-            self.footer.set_text(
-                f"{flt.title()}: {src_count} installed"
-                + (f" · {src_upd} with updates" if src_upd else "")
+            text = ngettext("{source}: {n} installed", "{source}: {n} installed", src_count).format(
+                source=flt.title(), n=src_count
             )
+            if src_upd:
+                text += " · " + ngettext(
+                    "{n} with updates", "{n} with updates", src_upd
+                ).format(n=src_upd)
+            self.footer.set_text(text)
         if self._update_status:
             self.footer.set_text(f"{self.footer.get_text()} · {self._update_status}")
 
     def _load_packages(self):
         self.stack.set_visible_child_name("loading")
-        self.status_page.set_title("Loading packages…")
-        self.status_page.set_description("Reading local package databases")
+        self.status_page.set_title(_("Loading packages…"))
+        self.status_page.set_description(_("Reading local package databases"))
         self.all_packages = []
         self.selected_pkg = None
         self._packages_loaded = False
@@ -131,8 +159,8 @@ class LoadingMixin:
         self._packages_loaded = True
 
         if not pkgs:
-            self.status_page.set_title("No packages found")
-            self.status_page.set_description("Could not read the local package database.")
+            self.status_page.set_title(_("No packages found"))
+            self.status_page.set_description(_("Could not read the local package database."))
             self._open_pending_file()
             return False
 
@@ -156,12 +184,16 @@ class LoadingMixin:
         n = sum(1 for p in self.all_packages if p.has_update)
         if n:
             self._show_toast(
-                f"Databases refreshed — {n} update{'s' if n != 1 else ''} waiting.",
-                button_label="Show updates",
+                ngettext(
+                    "Databases refreshed — {n} update waiting.",
+                    "Databases refreshed — {n} updates waiting.",
+                    n,
+                ).format(n=n),
+                button_label=_("Show updates"),
                 button_cb=lambda *_a: self._on_filter(None, "updates"),
             )
         else:
-            self._show_toast("Databases refreshed — nothing to update.")
+            self._show_toast(_("Databases refreshed — nothing to update."))
 
     def _start_update_check(self):
         """Update info from local data; online check (mirrors, AUR, Flathub) runs in the background and refines it."""
@@ -169,7 +201,8 @@ class LoadingMixin:
             self._update_pending = True
             return
         self._update_busy = True
-        self._update_status = "checking for newer updates…"
+        self._update_offline = False
+        self._update_status = _("checking for newer updates…")
         self._update_footer()
         threading.Thread(target=self._bg_updates, args=(aur_helper(),), daemon=True).start()
 
@@ -190,7 +223,7 @@ class LoadingMixin:
             p.enrich_tried = False
         if self.selected_pkg is not None and self.current_tab == "changelog":
             self._render_detail()  # starts a fresh lookup for dropped results
-        if self._update_status.startswith(("offline", "couldn't")):
+        if self._update_offline:  # the last check could not reach the servers
             self._start_update_check()
 
     def _bg_updates(self, helper):
@@ -207,16 +240,18 @@ class LoadingMixin:
         labels = {"pacman": "Pacman", "aur": "AUR", "flatpak": "Flatpak"}
         stamp = datetime.now().strftime("%H:%M")
         if not results or len(failed) == len(results):
+            self._update_offline = True
             self._update_status = (
-                "offline" if is_offline() else "couldn't check online"
-            ) + " — showing results from the last sync"
+                _("offline — showing results from the last sync")
+                if is_offline()
+                else _("couldn't check online — showing results from the last sync")
+            )
         elif failed:
-            self._update_status = (
-                f"updates checked {stamp} "
-                f"({', '.join(labels.get(f, f) for f in failed)} unavailable)"
+            self._update_status = _("updates checked {time} ({sources} unavailable)").format(
+                time=stamp, sources=", ".join(labels.get(f, f) for f in failed)
             )
         else:
-            self._update_status = f"updates checked {stamp}"
+            self._update_status = _("updates checked {time}").format(time=stamp)
         if changed and not self.search.get_text().strip():
             self._populate_list()  # also refreshes counts and footer
         else:
@@ -244,7 +279,7 @@ class LoadingMixin:
             self.d_name.set_markup(
                 f"<b>{GLib.markup_escape_text(pkg.display_name or pkg.name)}</b>"
             )
-            self.d_desc.set_text(pkg.description or "No description available.")
+            self.d_desc.set_text(pkg.description or _("No description available."))
             if self.current_tab == "info":
                 self._render_detail()
         return False

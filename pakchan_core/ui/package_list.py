@@ -14,7 +14,9 @@ from ..config import (
     SOURCE_ICONS,
     SOURCE_SETTINGS,
     get_setting,
+    page_label,
 )
+from ..i18n import _
 from ..model import Package
 from .common import classify_selection
 
@@ -54,13 +56,13 @@ class ListMixin:
         self._filter_btns: dict[str, Gtk.Button] = {}
         pages = {key: (label, icon) for key, label, icon in PAGES}
         for heading, keys in PAGE_GROUPS:
-            lbl = Gtk.Label(label=heading)
+            lbl = Gtk.Label(label=_(heading))
             lbl.add_css_class("sidebar-hdr")
             lbl.set_xalign(0)
             sb.append(lbl)
             for key in keys:
                 label, icon = pages[key]
-                btn = self._mkbtn(label, icon)
+                btn = self._mkbtn(page_label(label), icon)
                 btn.connect("clicked", self._on_filter, key)
                 self._filter_btns[key] = btn
                 sb.append(btn)
@@ -117,32 +119,32 @@ class ListMixin:
         tb.set_margin_bottom(8)
 
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Search…")
+        self.search.set_placeholder_text(_("Search…"))
         self.search.set_hexpand(True)
         self.search.connect("activate", lambda _: self._do_search())
         self.search.connect("search-changed", self._on_search_changed)
         tb.append(self.search)
 
         sb = Gtk.Button(icon_name="system-search-symbolic")
-        sb.set_tooltip_text("Search")
+        sb.set_tooltip_text(_("Search"))
         sb.connect("clicked", lambda _: self._do_search())
         tb.append(sb)
 
         # Sort order
-        self.sort_drop = Gtk.DropDown.new_from_strings(SORT_OPTIONS)
+        self.sort_drop = Gtk.DropDown.new_from_strings([_(s) for s in SORT_OPTIONS])
         self.sort_drop.set_selected(SORT_OPTIONS.index(self.current_sort))
-        self.sort_drop.set_tooltip_text("Sort order")
+        self.sort_drop.set_tooltip_text(_("Sort order"))
         self.sort_drop.connect("notify::selected", self._on_sort_changed)
         tb.append(self.sort_drop)
 
         # Select all is only shown in the Updates view
-        self.sel_all = Gtk.CheckButton(label="Select all")
+        self.sel_all = Gtk.CheckButton(label=_("Select all"))
         self.sel_all.connect("toggled", self._on_select_all)
         self.sel_all.set_visible(False)
         tb.append(self.sel_all)
 
         # Update button
-        self.apply_btn = Gtk.Button(label="Update (0)")
+        self.apply_btn = Gtk.Button(label=_("Update ({n})").format(n=0))
         self.apply_btn.add_css_class("suggested-action")
         self.apply_btn.set_sensitive(False)
         self.apply_btn.connect("clicked", self._apply_updates)
@@ -236,10 +238,10 @@ class ListMixin:
         badge = Gtk.Label()
         badge_box.append(badge)
         top.append(badge_box)
-        dep = Gtk.Label(label="dep")
+        dep = Gtk.Label(label=_("dep"))
         dep.add_css_class("dep-tag")
         top.append(dep)
-        not_inst = Gtk.Label(label="not installed")
+        not_inst = Gtk.Label(label=_("not installed"))
         not_inst.add_css_class("not-installed-tag")
         top.append(not_inst)
         nb.append(top)
@@ -308,15 +310,15 @@ class ListMixin:
             if not pkg.installed:
                 w.cb.set_active(pkg.checked)
                 w.cb.set_sensitive(True)
-                w.cb.set_tooltip_text("Select to install")
+                w.cb.set_tooltip_text(_("Select to install"))
             elif self.current_filter == "updates":
                 w.cb.set_active(pkg.checked and not pkg.marked_remove)
                 w.cb.set_sensitive(pkg.has_update)
-                w.cb.set_tooltip_text("Select to update" if pkg.has_update else "")
+                w.cb.set_tooltip_text(_("Select to update") if pkg.has_update else "")
             else:
                 w.cb.set_active(pkg.checked and pkg.marked_remove)
                 w.cb.set_sensitive(True)
-                w.cb.set_tooltip_text("Select to uninstall")
+                w.cb.set_tooltip_text(_("Select to uninstall"))
             self._refresh_action_icon(w.action_icon, pkg)
 
             if pkg.installed:
@@ -325,7 +327,7 @@ class ListMixin:
                 w.new_ver.set_visible(bool(pkg.has_update))
                 w.new_ver.set_label(pkg.update_label if pkg.has_update else "")
             else:
-                w.ver.set_label(f"Available: {pkg.new_version}")
+                w.ver.set_label(_("Available: {version}").format(version=pkg.new_version))
                 w.arrow.set_visible(False)
                 w.new_ver.set_visible(False)
 
@@ -385,9 +387,9 @@ class ListMixin:
             btn.connect("clicked", _on_click)
             box.append(btn)
 
-        _add_item("Copy name", lambda: self._copy_text_to_clipboard(pkg.name))
-        _add_item("Open homepage", lambda: self._open_uri(pkg.url), sensitive=bool(pkg.url))
-        _add_item("Force-refresh changelog", lambda: self._context_force_refresh(pkg))
+        _add_item(_("Copy name"), lambda: self._copy_text_to_clipboard(pkg.name))
+        _add_item(_("Open homepage"), lambda: self._open_uri(pkg.url), sensitive=bool(pkg.url))
+        _add_item(_("Force-refresh changelog"), lambda: self._context_force_refresh(pkg))
 
         popover.set_child(box)
         popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
@@ -395,7 +397,7 @@ class ListMixin:
 
     def _context_force_refresh(self, pkg: Package):
         self._force_refresh_cl(pkg)
-        self.footer.set_text(f"Changelog cache cleared for {pkg.name}.")
+        self.footer.set_text(_("Changelog cache cleared for {name}.").format(name=pkg.name))
 
     def _relevance_score(self, p: Package) -> tuple:
         """Relevance sort key: query match quality first, then PAMAC-style defaults."""
@@ -506,24 +508,23 @@ class ListMixin:
         else:
             self.list_stack.set_visible_child_name("empty")
             if q:
-                self.empty_state.set_title("No matching packages")
-                labels = {key: label for key, label, _icon in PAGES}
-                where = (
-                    f" in {labels.get(self._search_scope, self._search_scope)}"
-                    if self._search_scope not in (None, "all")
-                    else ""
-                )
-                self.empty_state.set_description(
-                    f"Nothing matches “{q}”{where}. Try a different search term."
-                )
+                self.empty_state.set_title(_("No matching packages"))
+                labels = {key: page_label(label) for key, label, _icon in PAGES}
+                if self._search_scope not in (None, "all"):
+                    place = labels.get(self._search_scope, self._search_scope)
+                    text = _("Nothing matches “{query}” in {place}. Try a different search term.")
+                    self.empty_state.set_description(text.format(query=q, place=place))
+                else:
+                    text = _("Nothing matches “{query}”. Try a different search term.")
+                    self.empty_state.set_description(text.format(query=q))
             elif flt == "orphans":
-                self.empty_state.set_title("No orphans")
+                self.empty_state.set_title(_("No orphans"))
                 self.empty_state.set_description(
-                    "Every package that was installed as a dependency is still needed."
+                    _("Every package that was installed as a dependency is still needed.")
                 )
             else:
-                self.empty_state.set_title("No packages here")
-                self.empty_state.set_description("Nothing in this category right now.")
+                self.empty_state.set_title(_("No packages here"))
+                self.empty_state.set_description(_("Nothing in this category right now."))
 
         # All items at once; GTK only creates widgets for the rows on screen
         self.store.splice(0, self.store.get_n_items(), [PkgItem(p) for p in pool])
@@ -550,16 +551,16 @@ class ListMixin:
         checked = [p for p in self._selectable_pool() if p.checked]
         n = len(checked)
         if not n:
-            return "Update (0)"
+            return _("Update ({n})").format(n=0)
         installs, removals, updates = classify_selection(checked)
         kinds = sum(bool(g) for g in (installs, removals, updates))
         if kinds > 1:
-            return f"Apply ({n})"
+            return _("Apply ({n})").format(n=n)
         if removals:
-            return f"Uninstall ({n})"
+            return _("Uninstall ({n})").format(n=n)
         if installs:
-            return f"Install ({n})"
-        return f"Update ({n})"
+            return _("Install ({n})").format(n=n)
+        return _("Update ({n})").format(n=n)
 
     def _on_filter(self, btn, key):
         self.current_filter = key
@@ -629,14 +630,18 @@ class ListMixin:
         """Returns (icon_name, css_class, tooltip) describing what a checked box means."""
         if not pkg.installed:
             if pkg.checked:
-                return ("list-add-symbolic", "action-install", "Will be installed")
+                return ("list-add-symbolic", "action-install", _("Will be installed"))
             return None
         if self.current_filter == "updates":
             if pkg.checked and not pkg.marked_remove:
-                return ("software-update-available-symbolic", "action-update", "Will be updated")
+                return (
+                    "software-update-available-symbolic",
+                    "action-update",
+                    _("Will be updated"),
+                )
             return None
         if pkg.checked and pkg.marked_remove:
-            return ("user-trash-symbolic", "action-remove", "Will be uninstalled")
+            return ("user-trash-symbolic", "action-remove", _("Will be uninstalled"))
         return None
 
     def _refresh_action_icon(self, img: Gtk.Image, pkg: Package):
@@ -693,7 +698,7 @@ class ListMixin:
         pkg = item.pkg
         self.selected_pkg = pkg
         self.d_name.set_markup(f"<b>{GLib.markup_escape_text(pkg.display_name or pkg.name)}</b>")
-        self.d_desc.set_text(pkg.description or "Loading…")
+        self.d_desc.set_text(pkg.description or _("Loading…"))
         if pkg.icon_name and self.icon_theme.has_icon(pkg.icon_name):
             self.d_icon.set_from_icon_name(pkg.icon_name)
         else:
@@ -715,6 +720,6 @@ class ListMixin:
 
     def _make_cached_icon(self) -> Gtk.Image:
         icon = Gtk.Image.new_from_icon_name("document-open-recent-symbolic")
-        icon.set_tooltip_text("Loaded from cache")
+        icon.set_tooltip_text(_("Loaded from cache"))
         icon.add_css_class("dim-label")
         return icon

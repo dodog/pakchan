@@ -16,6 +16,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Optional
 
+from .i18n import _
 from .util import cmd_exists, config_home, dbg, dbg_get, dbg_reset, run_group
 
 _GIT_SAFE_OPTS = [
@@ -209,20 +210,22 @@ def incomplete_error(failed: dict) -> dict:
     like our connection or the sites."""
     offline = _looks_offline(failed)
     hosts = sorted(failed)
-    shown = ", ".join(hosts[:3]) + (f" and {len(hosts) - 3} more" if len(hosts) > 3 else "")
+    shown = ", ".join(hosts[:3])
+    if len(hosts) > 3:
+        shown = _("{hosts} and {n} more").format(hosts=shown, n=len(hosts) - 3)
     if offline:
-        msg = "No network connection. Connect and press Retry."
+        msg = _("No network connection. Connect and press Retry.")
     elif failed and set(failed.values()) == {"ratelimit"}:
-        msg = f"Request limit reached on {shown}. Retry later."
+        msg = _("Request limit reached on {hosts}. Retry later.").format(hosts=shown)
         if "api.github.com" in failed:
-            msg += " A GitHub token (menu → GitHub token…) raises the limit."
+            msg += " " + _("A GitHub token (Preferences → GitHub) raises the limit.")
     elif failed:
-        msg = (
-            f"Couldn't reach {shown}, so no changelog could be confirmed. "
+        msg = _(
+            "Couldn't reach {hosts}, so no changelog could be confirmed. "
             "The site may be down or blocked; retry in a few minutes."
-        )
+        ).format(hosts=shown)
     else:
-        msg = (
+        msg = _(
             "Some sources didn't answer in time, so no changelog could be "
             "confirmed. Retry in a few minutes."
         )
@@ -497,7 +500,7 @@ def _github_token_candidates(rejected: set):
     for var in ("GITHUB_TOKEN", "GH_TOKEN"):
         yield f"the {var} variable", os.environ.get(var, "").strip()
     if "gh auth token" not in rejected and cmd_exists("gh"):
-        out, _, rc = run_group(["gh", "auth", "token"], timeout=5)
+        out, _err, rc = run_group(["gh", "auth", "token"], timeout=5)
         yield "gh auth token", out.strip() if rc == 0 else ""
 
 

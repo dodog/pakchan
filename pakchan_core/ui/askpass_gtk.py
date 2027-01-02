@@ -10,12 +10,17 @@ app, which is why this module may be imported (for tests) without opening a wind
 import os
 import pwd
 import sys
+from pathlib import Path
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+# Started as a script, so pakchan_core (two folders up from here) is not on the path yet
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from pakchan_core.i18n import _
 
 CSS = (
     b"button.pk-cancel { color: @error_color; }\n"
@@ -64,7 +69,7 @@ class AskpassApp(Adw.Application):
         )
 
         self.win = Adw.ApplicationWindow(application=app)
-        self.win.set_title("Authentication Required")
+        self.win.set_title(_("Authentication Required"))
         self.win.set_default_size(420, -1)
         self.win.set_resizable(False)
         self.win.connect("close-request", self.on_close_request)
@@ -75,11 +80,13 @@ class AskpassApp(Adw.Application):
         box.set_margin_start(24)
         box.set_margin_end(24)
 
-        heading = Gtk.Label(label="Authentication Required")
+        heading = Gtk.Label(label=_("Authentication Required"))
         heading.add_css_class("title-1")
         box.append(heading)
 
-        message = Gtk.Label(label="Authentication is needed to change packages on this system.")
+        message = Gtk.Label(
+            label=_("Authentication is needed to change packages on this system.")
+        )
         message.set_wrap(True)
         message.set_justify(Gtk.Justification.CENTER)
         message.set_max_width_chars(38)
@@ -110,7 +117,7 @@ class AskpassApp(Adw.Application):
         box.append(name)
 
         self.entry = Gtk.PasswordEntry()
-        self.entry.set_property("placeholder-text", "Password")
+        self.entry.set_property("placeholder-text", _("Password"))
         self.entry.set_show_peek_icon(True)
         self.entry.set_margin_top(6)
         self.entry.connect("activate", lambda *_a: self.submit_password())
@@ -119,11 +126,11 @@ class AskpassApp(Adw.Application):
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         buttons.set_homogeneous(True)
         buttons.set_margin_top(28)
-        cancel_btn = Gtk.Button(label="Cancel")
+        cancel_btn = Gtk.Button(label=_("Cancel"))
         cancel_btn.add_css_class("pill")
         cancel_btn.add_css_class("pk-cancel")
         cancel_btn.connect("clicked", lambda *_a: self.cancel())
-        ok_btn = Gtk.Button(label="Authenticate")
+        ok_btn = Gtk.Button(label=_("Authenticate"))
         ok_btn.add_css_class("pill")
         ok_btn.add_css_class("suggested-action")
         ok_btn.connect("clicked", lambda *_a: self.submit_password())

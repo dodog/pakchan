@@ -9,6 +9,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
+from ..i18n import _
 from ..net import http_get_json, run_git
 from ..util import cmd_exists, is_safe_ident
 from . import pkgscan
@@ -36,7 +37,7 @@ def _read_small_text(path: Path) -> str:
         raw = f.read(_PKGBUILD_FILE_CAP + 1)
     text = raw[:_PKGBUILD_FILE_CAP].decode("utf-8", errors="replace")
     if len(raw) > _PKGBUILD_FILE_CAP:
-        text += "\n[… cut: the file is longer than shown here]"
+        text += "\n" + _("[… cut: the file is longer than shown here]")
     return text
 
 
@@ -48,10 +49,12 @@ def _aur_clone_and_read(base: str) -> tuple:
             ["git", "clone", "-q", "--depth=1", _aur_clone_url(base), str(dest)], timeout=25
         )
         if rc != 0:
-            return None, f"git clone of {base} failed: {(err or out or 'no output')[-200:]}"
+            return None, _("git clone of {base} failed: {reason}").format(
+                base=base, reason=(err or out or _("no output"))[-200:]
+            )
         pkgbuild = dest / "PKGBUILD"
         if pkgbuild.is_symlink() or not pkgbuild.is_file():
-            return None, f"the AUR repository {base} has no PKGBUILD"
+            return None, _("the AUR repository {base} has no PKGBUILD").format(base=base)
         parts = [_read_small_text(pkgbuild)]
         others = []
         for f in sorted(dest.iterdir()):
@@ -59,25 +62,31 @@ def _aur_clone_and_read(base: str) -> tuple:
                 continue
             if f.suffix == ".install":
                 parts.append(
-                    f"\n\n# ===== {f.name} (runs as root when the package is installed, "
-                    f"updated or removed) =====\n\n" + _read_small_text(f)
+                    "\n\n"
+                    + _(
+                        "# ===== {name} (runs as root when the package is installed, "
+                        "updated or removed) ====="
+                    ).format(name=f.name)
+                    + "\n\n"
+                    + _read_small_text(f)
                 )
             else:
                 others.append(f.name)
         if others:
             parts.append(
-                "\n\n# ===== Other files in this package (not shown): "
-                + ", ".join(others)
-                + " ====="
+                "\n\n"
+                + _("# ===== Other files in this package (not shown): {files} =====").format(
+                    files=", ".join(others)
+                )
             )
         return "".join(parts), ""
 
 
 def fetch_aur_pkgbuild(name: str) -> tuple:
     if not cmd_exists("git"):
-        return None, "git is not installed"
+        return None, _("git is not installed")
     if not is_safe_ident(name):
-        return None, "unsafe package name"
+        return None, _("unsafe package name")
     text, err = _aur_clone_and_read(name)
     if text is not None:
         return text, ""
@@ -151,7 +160,9 @@ def _aur_clone_history(base: str, dest: str) -> str:
     out, err, rc = run_git(
         ["git", "clone", "-q", "--no-checkout", _aur_clone_url(base), dest], timeout=40
     )
-    return "" if rc == 0 else f"git clone of {base} failed: {(err or out or 'no output')[-200:]}"
+    return "" if rc == 0 else _("git clone of {base} failed: {reason}").format(
+        base=base, reason=(err or out or _("no output"))[-200:]
+    )
 
 
 def _git_show(repo: str, spec: str) -> str | None:
@@ -194,10 +205,10 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
         "new_install": not installed,
     }
     if not cmd_exists("git"):
-        res["error"] = "git is not installed"
+        res["error"] = _("git is not installed")
         return res
     if not is_safe_ident(name):
-        res["error"] = "unsafe package name"
+        res["error"] = _("unsafe package name")
         return res
     with tempfile.TemporaryDirectory(prefix="pakchan-aur-") as tmp:
         repo = str(Path(tmp) / "repo")
@@ -212,7 +223,7 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
             return res
         new_pkgbuild = _git_show(repo, "HEAD:PKGBUILD")
         if new_pkgbuild is None:
-            res["error"] = "the AUR repository has no PKGBUILD"
+            res["error"] = _("the AUR repository has no PKGBUILD")
             return res
         res["new_version"] = _pkgbuild_version(new_pkgbuild)
 
@@ -221,7 +232,7 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
         )
         commits = []
         for line in out.splitlines():
-            h, _, when = line.partition(" ")
+            h, _sep, when = line.partition(" ")
             if re.fullmatch(r"[0-9a-f]{40}", h) and when.isdigit():
                 text = _git_show(repo, f"{h}:PKGBUILD")
                 if text is not None:
@@ -235,12 +246,13 @@ def aur_pkgbuild_review(name: str, installed: str, build_date: int) -> dict:
             *sorted(f for f in head_files if f.endswith(".install") and "/" not in f),
         ]
         if old is None:
-            res["note"] = (
-                "Could not find the version you have installed in the AUR history, "
-                "so the current files are shown in full."
-                if installed
-                else "New install: the current files are shown in full."
-            )
+            if installed:
+                res["note"] = _(
+                    "Could not find the version you have installed in the AUR history, "
+                    "so the current files are shown in full."
+                )
+            else:
+                res["note"] = _("New install: the current files are shown in full.")
             for fname in shown:
                 text = _git_show(repo, f"HEAD:{fname}")
                 if text is not None:
@@ -293,32 +305,37 @@ def review_lines(reviews: list) -> list:
             else r.get("installed", "")
         )
         if r.get("new_install"):
-            arrow = f"new install {r.get('new_version', '')}".rstrip()
+            arrow = _("new install {version}").format(version=r.get("new_version", "")).rstrip()
         lines.append((f"{r['name']}   {arrow}", "heading"))
         if r.get("error"):
-            lines.append((f"Could not check the PKGBUILD: {r['error']}", "error"))
+            lines.append((_("Could not check the PKGBUILD: {error}").format(error=r["error"]), "error"))
             continue
         if r.get("note"):
             lines.append((r["note"], "note"))
         elif r.get("how") == "last change before it was built":
             lines.append(
                 (
-                    "Compared with the last PKGBUILD from before the installed version was built.",
+                    _("Compared with the last PKGBUILD from before the installed version was built."),
                     "note",
                 )
             )
         if r.get("unchanged"):
-            lines.append(("No changes to the PKGBUILD or the install scripts.", "note"))
+            lines.append((_("No changes to the PKGBUILD or the install scripts."), "note"))
         for f in r.get("files", []):
-            title = {"added": "added", "removed": "removed", "full": "shown in full"}.get(
-                f["kind"], "changed"
-            )
-            extra = (
-                " (runs as root when the package is installed, updated or removed)"
-                if f["name"].endswith(".install")
-                else ""
-            )
-            lines.append((f"\u2500\u2500 {f['name']}: {title}{extra}", "file"))
+            titles = {
+                "added": _("added"),
+                "removed": _("removed"),
+                "full": _("shown in full"),
+            }
+            title = titles.get(f["kind"], _("changed"))
+            if f["name"].endswith(".install"):
+                heading = _(
+                    "\u2500\u2500 {name}: {title} (runs as root when the package is installed, "
+                    "updated or removed)"
+                )
+            else:
+                heading = _("\u2500\u2500 {name}: {title}")
+            lines.append((heading.format(name=f["name"], title=title), "file"))
             for pos, ln in enumerate(f["text"].splitlines()):
                 if f["kind"] == "full":
                     kind = "plain"
@@ -336,8 +353,9 @@ def review_lines(reviews: list) -> list:
         if r.get("other"):
             lines.append(
                 (
-                    "Other files that changed (not shown): "
-                    + ", ".join(r["other"][:12])
+                    _("Other files that changed (not shown): {files}").format(
+                        files=", ".join(r["other"][:12])
+                    )
                     + (" \u2026" if len(r["other"]) > 12 else ""),
                     "note",
                 )
@@ -355,7 +373,7 @@ def security_lines(reviews: list) -> list:
     lines: list = []
     for r in checked:
         if r.get("scan_failed"):
-            rows = [("The security check could not be run.", "note")]
+            rows = [(_("The security check could not be run."), "note")]
         else:
             rows = pkgscan.summary_lines(r["findings"]) if r["findings"] else []
         if rows:

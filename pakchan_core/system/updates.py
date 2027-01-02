@@ -7,6 +7,7 @@ import shlex
 from concurrent.futures import ThreadPoolExecutor
 
 from ..config import get_setting
+from ..i18n import _
 from ..util import cmd_exists, run, run_group
 from .local_db import dep_name
 
@@ -168,11 +169,16 @@ def _transaction_problems(text: str) -> list:
         m = _BREAKS_RE.match(line)
         if m:
             who, dep = m.group(3) or m.group(1), m.group(2)
-            problems.append(f"{who} needs {dep}" if who else f"something installed needs {dep}")
+            if who:
+                problems.append(_("{who} needs {dependency}").format(who=who, dependency=dep))
+            else:
+                problems.append(_("something installed needs {dependency}").format(dependency=dep))
             continue
         m = re.match(r"^::\s*(\S+): requires (.+)$", line)
         if m:
-            problems.append(f"{m.group(1)} needs {m.group(2)}")
+            problems.append(
+                _("{who} needs {dependency}").format(who=m.group(1), dependency=m.group(2))
+            )
         elif line.startswith("::") and "proceed" not in line.lower():
             problems.append(line[2:].strip())
     return list(dict.fromkeys(problems))
@@ -215,7 +221,7 @@ def _transaction_preview(cmd: list) -> tuple:
     text = err + "\n" + out
     low = text.lower()
     if "could not satisfy dependencies" in low or "conflicting dependencies" in low:
-        return None, _transaction_problems(text) or ["pacman cannot resolve the dependencies"]
+        return None, _transaction_problems(text) or [_("pacman cannot resolve the dependencies")]
     install_log.warning("could not run (exit %s): %s", rc, err[-200:])
     return None, None
 
@@ -248,7 +254,7 @@ def pacman_removal_preview(names: list) -> tuple:
         return sorted(dict.fromkeys(extra)), None
     if "could not satisfy dependencies" in err.lower():
         problem = _transaction_problems(err + "\n" + out)
-        return None, problem or ["other installed packages still need them"]
+        return None, problem or [_("other installed packages still need them")]
     log.warning("could not run (exit %s): %s", rc, err[-200:])
     return None, None
 
@@ -272,9 +278,17 @@ def needed_lines(sel: list, items: list | None, all_packages: list, sync_full: d
         if name in chosen:
             continue
         old = installed.get(name)
-        text = f"{name} {old} → {version}" if old else f"{name} {version} (new)"
+        if old:
+            text = f"{name} {old} → {version}"
+        else:
+            text = _("{name} {version} (new)").format(name=name, version=version)
         if name in wanted:
             who, req = wanted[name][0]
-            text += f" — needed by {who}" + (f": {req}" if req != name else "")
+            if req != name:
+                text = _("{text} — needed by {who}: {requirement}").format(
+                    text=text, who=who, requirement=req
+                )
+            else:
+                text = _("{text} — needed by {who}").format(text=text, who=who)
         lines.append(text)
     return lines

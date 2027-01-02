@@ -51,6 +51,7 @@ def main():
             GTK_A11Y="none",
             NO_AT_BRIDGE="1",
             LIBGL_ALWAYS_SOFTWARE="1",
+            LANGUAGE="C",  # the tests read English texts, whatever language the desktop has
         )
         command = [sys.executable, str(script)]
         if script.name in GUI_TESTS and not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):

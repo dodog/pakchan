@@ -9,6 +9,7 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..config import get_setting
+from ..i18n import _
 from ..system.apply_plan import (
     file_install_command,
     flatpak_file_command,
@@ -40,13 +41,13 @@ class SystemActionsMixin:
 
     def _is_busy(self) -> bool:
         if self.action_running or self._file_check_busy:
-            self._show_toast("Another action is still running.")
+            self._show_toast(_("Another action is still running."))
             return True
         return False
 
     def _alert(self, heading: str, body: str):
         dlg = Adw.AlertDialog(heading=heading, body=body)
-        dlg.add_response("ok", "OK")
+        dlg.add_response("ok", _("OK"))
         dlg.present(self)
 
     def _failed_run(self, status: int, what: str):
@@ -54,9 +55,9 @@ class SystemActionsMixin:
         detail = self._last_error_snippet()
         self.update_status_lbl.set_text(what)
         self._show_toast(
-            f"Action failed: {detail}" if detail else f"Action failed (exit code {status})",
+            self._failure_message(detail, status),
             timeout=0,
-            button_label="View log",
+            button_label=_("View log"),
             button_cb=self._reveal_update_log,
         )
 
@@ -75,11 +76,13 @@ class SystemActionsMixin:
     def open_file(self, path: str, extra: int = 0):
         """A file given to the app (command line, file manager): the same as Install from file."""
         if extra:
-            self._show_toast("Only one file is installed at a time; the others were skipped.")
+            self._show_toast(_("Only one file is installed at a time; the others were skipped."))
         if not (is_pkg_file(path) or flatpak_file_kind(path)):
             self._show_toast(
-                "Only package files (*.pkg.tar.*) and Flatpak files "
-                "(*.flatpak, *.flatpakref) can be installed this way."
+                _(
+                    "Only package files (*.pkg.tar.*) and Flatpak files "
+                    "(*.flatpak, *.flatpakref) can be installed this way."
+                )
             )
             return
         if not self._packages_loaded:  # installed versions are needed to describe the file
@@ -96,13 +99,13 @@ class SystemActionsMixin:
         if self._is_busy():
             return
         flt = Gtk.FileFilter()
-        flt.set_name("Package and Flatpak files")
+        flt.set_name(_("Package and Flatpak files"))
         for pattern in ("*.pkg.tar", "*.pkg.tar.*", "*.flatpak", "*.flatpakref"):
             flt.add_pattern(pattern)
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(flt)
         dlg = Gtk.FileDialog()
-        dlg.set_title("Install from a package file")
+        dlg.set_title(_("Install from a package file"))
         dlg.set_filters(filters)
         dlg.set_default_filter(flt)
         dlg.open(self, None, self._on_file_chosen)
@@ -121,8 +124,10 @@ class SystemActionsMixin:
         path = value.get_path() if value is not None else None
         if not path or not (is_pkg_file(path) or flatpak_file_kind(path)):
             self._show_toast(
-                "Only package files (*.pkg.tar.*) and Flatpak files "
-                "(*.flatpak, *.flatpakref) can be installed this way."
+                _(
+                    "Only package files (*.pkg.tar.*) and Flatpak files "
+                    "(*.flatpak, *.flatpakref) can be installed this way."
+                )
             )
             return False
         self._offer_file_install(path)
@@ -141,10 +146,10 @@ class SystemActionsMixin:
             self._offer_flatpak_file(path, kind)
             return
         if not is_pkg_file(path):
-            self._show_toast("That is not a package file or a Flatpak file.")
+            self._show_toast(_("That is not a package file or a Flatpak file."))
             return
         if file_install_command(path) is None:
-            self._show_toast("That file name cannot be used.")
+            self._show_toast(_("That file name cannot be used."))
             return
         if self._is_busy():
             return
@@ -154,7 +159,7 @@ class SystemActionsMixin:
             if p.repo in ("pacman", "aur") and p.installed
         }
         self._file_check_busy = True
-        self.footer.set_text("Reading the package file…")
+        self.footer.set_text(_("Reading the package file…"))
         threading.Thread(target=self._bg_file_check, args=(path, installed), daemon=True).start()
 
     def _bg_file_check(self, path: str, installed: dict):
@@ -171,10 +176,10 @@ class SystemActionsMixin:
                 if old:
                     cmp = compare_versions(info["version"], old)
         except OSError as e:
-            error = f"the file could not be copied: {e.strerror or e}"
+            error = _("the file could not be copied: {reason}").format(reason=e.strerror or e)
         except Exception:
             log.exception("reading %s crashed", path)
-            info, error = None, "reading the file failed unexpectedly"
+            info, error = None, _("reading the file failed unexpectedly")
         GLib.idle_add(
             self._file_check_done, path, copy, folder, info, error, items, problem, cmp, old
         )
@@ -187,24 +192,29 @@ class SystemActionsMixin:
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)
             if info is None:
-                self._alert("This file cannot be read", f"{name}\n\npacman says: {error}")
+                self._alert(
+                    _("This file cannot be read"),
+                    _("{name}\n\npacman says: {error}").format(name=name, error=error),
+                )
             else:
                 self._alert(
-                    "This package cannot be installed",
-                    f"Pacman refuses it:\n{bullet_list(problem, 6)}",
+                    _("This package cannot be installed"),
+                    _("Pacman refuses it:\n{reasons}").format(reasons=bullet_list(problem, 6)),
                 )
             return False
         self._drop_file_tmp()  # a copy that was never used must not be forgotten about
         self._file_tmp_dir = folder
         needed = [f"{n} {v}" for n, v in (items or []) if n != info["name"]]
-        body = f"File: {name}\n\n" + describe_file_install(
-            info, needed, old, cmp, self._local_db_has_pending()
+        body = (
+            _("File: {name}").format(name=name)
+            + "\n\n"
+            + describe_file_install(info, needed, old, cmp, self._local_db_has_pending())
         )
         if items is None:
-            body += "\n\nWhat else pacman installs with it could not be previewed."
-        dlg = Adw.AlertDialog(heading="Install this package file?", body=body)
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("install", "Install")
+            body += "\n\n" + _("What else pacman installs with it could not be previewed.")
+        dlg = Adw.AlertDialog(heading=_("Install this package file?"), body=body)
+        dlg.add_response("cancel", _("Cancel"))
+        dlg.add_response("install", _("Install"))
         dlg.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_default_response("cancel")  # a file from outside: never one Enter away
         dlg.set_close_response("cancel")
@@ -220,7 +230,7 @@ class SystemActionsMixin:
         cmd = file_install_command(path)
         if cmd is None:
             self._drop_file_tmp()
-            self._show_toast("That file name cannot be used.")
+            self._show_toast(_("That file name cannot be used."))
             return
         if self._busy_toast():
             self._drop_file_tmp()  # the private copy made for this install is not needed now
@@ -228,7 +238,11 @@ class SystemActionsMixin:
         # The folder is removed when the command ends, and the usual reload follows. A file can
         # need newer packages than the system has, hence the hint when it fails.
         self._run_single(
-            cmd, "Installing", 1, text=f"Installing {Path(path).name}…", failure_hint=True
+            cmd,
+            "Installing",
+            1,
+            text=_("Installing {name}…").format(name=Path(path).name),
+            failure_hint=True,
         )
 
     # ── Install a Flatpak file (.flatpakref or .flatpak bundle) ──────────────
@@ -236,12 +250,12 @@ class SystemActionsMixin:
     def _offer_flatpak_file(self, path: str, kind: str):
         """Copy the file, read it if it can be read, then ask whether (and where) to install."""
         if not cmd_exists("flatpak"):
-            self._show_toast("Flatpak is not installed.")
+            self._show_toast(_("Flatpak is not installed."))
             return
         if self._is_busy():
             return
         self._file_check_busy = True
-        self.footer.set_text("Reading the file…")
+        self.footer.set_text(_("Reading the file…"))
         threading.Thread(target=self._bg_flatpak_file_check, args=(path, kind), daemon=True).start()
 
     def _bg_flatpak_file_check(self, path: str, kind: str):
@@ -257,10 +271,10 @@ class SystemActionsMixin:
             else:
                 info = {"size": os.path.getsize(copy)}
         except OSError as e:
-            error = f"The file could not be copied: {e.strerror or e}"
+            error = _("The file could not be copied: {reason}").format(reason=e.strerror or e)
         except Exception:
             log.exception("reading %s crashed", path)
-            info, error = None, "Reading the file failed unexpectedly."
+            info, error = None, _("Reading the file failed unexpectedly.")
         GLib.idle_add(self._flatpak_file_checked, path, copy, folder, kind, info, error, known)
 
     def _flatpak_file_checked(self, path, copy, folder, kind, info, error, known):
@@ -270,23 +284,28 @@ class SystemActionsMixin:
         if info is None:
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)
-            self._alert("This file cannot be read", f"{name}\n\n{error}")
+            self._alert(
+                _("This file cannot be read"),
+                _("{name}\n\n{error}").format(name=name, error=error),
+            )
             return False
         self._drop_file_tmp()
         self._file_tmp_dir = folder
         preference = get_setting("flatpak_install_scope")
-        body = f"File: {name}\n\n" + describe_flatpak_file(kind, info, known)
-        dlg = Adw.AlertDialog(heading="Install this Flatpak file?")
-        dlg.add_response("cancel", "Cancel")
+        body = _("File: {name}").format(name=name) + "\n\n" + describe_flatpak_file(kind, info, known)
+        dlg = Adw.AlertDialog(heading=_("Install this Flatpak file?"))
+        dlg.add_response("cancel", _("Cancel"))
         if preference in SCOPES:
-            where = "for all users (system)" if preference == "system" else "for you only (user)"
-            body += f"\n\nIt is installed {where}."
-            dlg.add_response("install", "Install")
+            if preference == "system":
+                body += "\n\n" + _("It is installed for all users (system).")
+            else:
+                body += "\n\n" + _("It is installed for you only (user).")
+            dlg.add_response("install", _("Install"))
             dlg.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
         else:
-            body += "\n\nWhere should it be installed?"
-            dlg.add_response("user", "Only for me")
-            dlg.add_response("system", "For all users")
+            body += "\n\n" + _("Where should it be installed?")
+            dlg.add_response("user", _("Only for me"))
+            dlg.add_response("system", _("For all users"))
             dlg.set_response_appearance("system", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_body(body)
         dlg.set_default_response("cancel")  # a file from outside: never one Enter away
@@ -309,22 +328,27 @@ class SystemActionsMixin:
         cmd = flatpak_file_command(copy, kind, scope)
         if cmd is None:
             self._drop_file_tmp()
-            self._show_toast("That file cannot be installed.")
+            self._show_toast(_("That file cannot be installed."))
             return
         if self._busy_toast():
             self._drop_file_tmp()
             return
         # The folder is removed when the command ends, and the usual reload follows
-        self._run_single(cmd, "Installing", 1, text=f"Installing {Path(copy).name}…")
+        self._run_single(
+            cmd,
+            "Installing",
+            1,
+            text=_("Installing {name}…").format(name=Path(copy).name),
+        )
 
     # ── Refresh the package databases ─────────────────────────────────────────
 
     def _on_refresh_databases(self, *_a):
         if self._is_busy():
             return
-        dlg = Adw.AlertDialog(heading="Refresh package databases?")
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("refresh", "Refresh")
+        dlg = Adw.AlertDialog(heading=_("Refresh package databases?"))
+        dlg.add_response("cancel", _("Cancel"))
+        dlg.add_response("refresh", _("Refresh"))
         dlg.set_response_appearance("refresh", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_default_response("refresh")
         dlg.set_close_response("cancel")
@@ -342,20 +366,20 @@ class SystemActionsMixin:
             refresh_command(),
             "",
             0,
-            text="Refreshing the package databases…",
+            text=_("Refreshing the package databases…"),
             done=self._refresh_pacman_done,
         )
 
     def _refresh_pacman_done(self, status: int):
         if status != 0:
-            self._failed_run(status, "The databases were not refreshed.")
+            self._failed_run(status, _("The databases were not refreshed."))
             return
         if not get_setting("source_aur"):
             self._refresh_finished()
             return
         # The AUR list is downloaded by Pakchan itself, not by the command above, so it gets
         # its own line in the log. (The spinner was stopped when the command ended.)
-        text = "Refreshing the AUR list…"
+        text = _("Refreshing the AUR list…")
         self._action_started()
         self.update_close_btn.set_sensitive(False)
         self.update_status_lbl.set_text(text)
@@ -375,10 +399,12 @@ class SystemActionsMixin:
         self._action_stopped()
         self.update_close_btn.set_sensitive(True)
         if ok:
-            self._panel_log(":: AUR list updated")
+            self._panel_log(_(":: AUR list updated"))
         else:
-            self._panel_log(":: The AUR list could not be downloaded; the old one stays in use")
-            self._show_toast("Could not download the AUR list. Check your connection.")
+            self._panel_log(
+                _(":: The AUR list could not be downloaded; the old one stays in use")
+            )
+            self._show_toast(_("Could not download the AUR list. Check your connection."))
         self._refresh_finished()
         return False
 

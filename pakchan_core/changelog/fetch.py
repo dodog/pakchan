@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 
 from ..config import APP_VERSION, max_versions
+from ..i18n import _
 from ..model import Package
 from ..net import (
     FETCH_BUDGET_S,
@@ -320,7 +321,7 @@ def fetch_changelog_snap(pkg: Package) -> dict:
             candidates.append(u)
     if not pkg.url:
         # Fall back to `snap info`'s local website line if the API gave nothing
-        out, _, rc = run(["snap", "info", pkg.name])
+        out, _err, rc = run(["snap", "info", pkg.name])
         if rc == 0:
             for line in out.splitlines():
                 if line.startswith("website:"):
@@ -392,7 +393,7 @@ def fetch_changelog(pkg: Package) -> dict:
             dbg(f"Unknown repo type: {pkg.repo!r}")
             return {
                 "versions": [],
-                "error": "Unknown repo.",
+                "error": _("Unknown repo."),
                 "source": "error",
                 "_debug": dbg_get(),
             }
@@ -407,8 +408,10 @@ def fetch_changelog(pkg: Package) -> dict:
             "source": "error",
             "_incomplete": True,
             "_debug": dbg_get(),
-            "error": f"Lookup took longer than {FETCH_BUDGET_S:.0f} s and was stopped. "
-            "Retry, or check the project's page manually.",
+            "error": _(
+                "Lookup took longer than {seconds} s and was stopped. "
+                "Retry, or check the project's page manually."
+            ).format(seconds=f"{FETCH_BUDGET_S:.0f}"),
         }
     except Exception as e:  # last line of defence: a bug in one source must not break the lookup
         log.exception("changelog lookup for %s crashed", pkg.name)

@@ -19,8 +19,10 @@ from ..config import (
     SORT_OPTIONS,
     SOURCE_SETTINGS,
     get_setting,
+    page_label,
     set_setting,
 )
+from ..i18n import N_, _, available_languages, language_name, ngettext
 from ..net import (
     GH_TOKEN_FILE,
     GH_TOKEN_RE,
@@ -39,19 +41,21 @@ log = logging.getLogger("pakchan.prefs")
 class PrefsMixin:
     """Preferences, the GitHub token, shortcuts and the About dialog."""
 
-    _START_PAGE_LABELS: ClassVar = [(label, key) for key, label, _icon in PAGES]
-
     # What the Keyboard shortcuts page lists. The keys themselves are set up where the window is
     # built (pakchan.py) and in the key handlers of the search and the list.
     _SHORTCUTS: ClassVar = [
-        ("Search", "Ctrl+F"),
-        ("Clear the search, or leave it", "Esc"),
-        ("Move through the package list", "↑ ↓"),
-        ("Refresh packages", "Ctrl+R, F5"),
-        ("Preferences", "Ctrl+,"),
-        ("Keyboard shortcuts", "Ctrl+?, F1"),
-        ("Quit", "Ctrl+Q"),
+        (N_("Search"), "Ctrl+F"),
+        (N_("Clear the search, or leave it"), "Esc"),
+        (N_("Move through the package list"), "↑ ↓"),
+        (N_("Refresh packages"), "Ctrl+R, F5"),
+        (N_("Preferences"), "Ctrl+,"),
+        (N_("Keyboard shortcuts"), "Ctrl+?, F1"),
+        (N_("Quit"), "Ctrl+Q"),
     ]
+
+    @property
+    def _START_PAGE_LABELS(self) -> list:  # noqa: N802 - kept under the name the tests use
+        return [(page_label(label), key) for key, label, _icon in PAGES]
 
     def _combo_pref(self, title: str, key: str, options: list, subtitle: str = "") -> Adw.ComboRow:
         """A drop-down row bound to one setting; options are (label, value) pairs."""
@@ -73,7 +77,7 @@ class PrefsMixin:
 
     def _on_preferences(self, action, param, page: str = ""):
         dlg = Adw.Window()
-        dlg.set_title("Preferences")
+        dlg.set_title(_("Preferences"))
         dlg.set_transient_for(self)
         dlg.set_modal(True)
         dlg.set_default_size(760, 620)
@@ -91,34 +95,51 @@ class PrefsMixin:
             stack.add_titled_with_icon(tab, name, title, icon)
             return tab
 
-        look = new_page("appearance", "Appearance", "preferences-desktop-appearance-symbolic")
-        theme = Adw.PreferencesGroup(title="Theme")
+        look = new_page(
+            "appearance", _("Appearance"), "preferences-desktop-appearance-symbolic"
+        )
+        theme = Adw.PreferencesGroup(title=_("Theme"))
         theme.add(
             self._combo_pref(
-                "Color scheme",
+                _("Color scheme"),
                 "theme",
-                [("Follow system", "system"), ("Light", "light"), ("Dark", "dark")],
+                [(_("Follow system"), "system"), (_("Light"), "light"), (_("Dark"), "dark")],
             )
         )
         look.add(theme)
-        start = Adw.PreferencesGroup(
-            title="Startup", description="Used the next time Pakchan starts."
+        language = Adw.PreferencesGroup(
+            title=_("Language"), description=_("Restart Pakchan to apply this setting.")
         )
-        start.add(self._combo_pref("Start page", "start_page", self._START_PAGE_LABELS))
-        start.add(self._combo_pref("Sort order", "start_sort", [(s, s) for s in SORT_OPTIONS]))
+        languages = [(_("Follow system"), "")] + [
+            (language_name(code), code) for code in available_languages()
+        ]
+        language.add(self._combo_pref(_("Interface language"), "language", languages))
+        look.add(language)
+        start = Adw.PreferencesGroup(
+            title=_("Startup"), description=_("Restart Pakchan to apply these settings.")
+        )
+        start.add(self._combo_pref(_("Start page"), "start_page", self._START_PAGE_LABELS))
+        start.add(
+            self._combo_pref(_("Sort order"), "start_sort", [(_(s), s) for s in SORT_OPTIONS])
+        )
         look.add(start)
-        back = Adw.PreferencesGroup(title="Background")
+        back = Adw.PreferencesGroup(title=_("Background"))
         tray_ok = tray_host_available()
         tray_row = Adw.SwitchRow(
-            title="Minimize to tray",
-            subtitle="Closing the window minimizes Pakchan to the tray. Quit from the tray menu or with Ctrl+Q.",
+            title=_("Minimize to tray"),
+            subtitle=_(
+                "Closing the window minimizes Pakchan to the tray. "
+                "Quit from the tray menu or with Ctrl+Q."
+            ),
         )
         tray_on = (
             get_setting("background") and tray_ok
         )  # a saved "on" does not count while no tray is there
         tray_row.set_active(tray_on)
         tray_row.set_sensitive(tray_ok)
-        auto_row = Adw.SwitchRow(title="Start at login", subtitle="Starts minimized to the tray.")
+        auto_row = Adw.SwitchRow(
+            title=_("Start at login"), subtitle=_("Starts minimized to the tray.")
+        )
         auto_row.set_active(tray_on and autostart_file().exists())
         auto_row.set_sensitive(tray_on)  # like the tray switch: off and greyed out without a tray
         tray_row.connect("notify::active", self._on_background_toggled, auto_row)
@@ -127,17 +148,21 @@ class PrefsMixin:
         if not tray_ok:
             back.add(
                 Adw.ActionRow(
-                    title="No tray found",
-                    subtitle="On GNOME, install the "
-                    '<a href="https://extensions.gnome.org/extension/615/appindicator-support/">'
-                    "AppIndicator extension</a>.",
+                    title=_("No tray found"),
+                    subtitle=_("On GNOME, install the {link}.").format(
+                        link='<a href="https://extensions.gnome.org/extension/615/appindicator-support/">'
+                        + GLib.markup_escape_text(_("AppIndicator extension"))
+                        + "</a>"
+                    ),
                 )
             )
         back.add(auto_row)
         look.add(back)
 
-        sources = new_page("sources", "Sources", "system-software-install-symbolic")
-        group = Adw.PreferencesGroup(title="Sources", description="Turn on/off package sources.")
+        sources = new_page("sources", _("Sources"), "system-software-install-symbolic")
+        group = Adw.PreferencesGroup(
+            title=_("Sources"), description=_("Turn on/off package sources.")
+        )
         for name, key in (
             ("AUR", "source_aur"),
             ("Flatpak", "source_flatpak"),
@@ -152,19 +177,25 @@ class PrefsMixin:
         flatpak = Adw.PreferencesGroup(title="Flatpak")
         flatpak.add(
             self._combo_pref(
-                "Install apps for",
+                _("Install apps for"),
                 "flatpak_install_scope",
-                [("Ask me", "ask"), ("Everyone (system)", "system"), ("Only me (user)", "user")],
-                "Used when a remote such as Flathub is set up both system-wide and for your user.",
+                [
+                    (_("Ask me"), "ask"),
+                    (_("Everyone (system)"), "system"),
+                    (_("Only me (user)"), "user"),
+                ],
+                _("Used when a remote such as Flathub is set up both system-wide and for your user."),
             )
         )
         sources.add(flatpak)
 
-        review = Adw.PreferencesGroup(title="AUR safety")
+        review = Adw.PreferencesGroup(title=_("AUR safety"))
         review_row = Adw.SwitchRow(
-            title="Review PKGBUILD changes before updating",
-            subtitle="Shows what changed in the PKGBUILD and install scripts since the version you have "
-            "installed, and asks before the update goes on.",
+            title=_("Review PKGBUILD changes before updating"),
+            subtitle=_(
+                "Shows what changed in the PKGBUILD and install scripts since the version you have "
+                "installed, and asks before the update goes on."
+            ),
         )
         review_row.set_active(get_setting("pkgbuild_diff"))
         review_row.connect(
@@ -172,9 +203,11 @@ class PrefsMixin:
         )
         review.add(review_row)
         install_row = Adw.SwitchRow(
-            title="Review PKGBUILD before installing",
-            subtitle="Shows the PKGBUILD and install scripts of a new AUR package, with the security "
-            "check, and asks before it is installed, even when nothing suspicious is found.",
+            title=_("Review PKGBUILD before installing"),
+            subtitle=_(
+                "Shows the PKGBUILD and install scripts of a new AUR package, with the security "
+                "check, and asks before it is installed, even when nothing suspicious is found."
+            ),
         )
         install_row.set_active(get_setting("pkgbuild_review_install"))
         install_row.connect(
@@ -183,54 +216,54 @@ class PrefsMixin:
         review.add(install_row)
         sources.add(review)
 
-        notes = new_page("changelogs", "Changelogs", "document-open-recent-symbolic")
+        notes = new_page("changelogs", _("Changelogs"), "document-open-recent-symbolic")
         helps = Adw.PreferencesGroup(
-            title="Help other users",
-            description=(
+            title=_("Help other users"),
+            description=_(
                 "Add a changelog source to the community database if Pakchan doesn't currently display it. "
                 "This will help improve the shared database."
             ),
         )
         submit_row = Adw.ActionRow(
-            title="Submit changelog source", subtitle="Opens a short form in your browser."
+            title=_("Submit changelog source"), subtitle=_("Opens a short form in your browser.")
         )
-        submit_btn = Gtk.Button(label="Open form")
+        submit_btn = Gtk.Button(label=_("Open form"))
         submit_btn.set_valign(Gtk.Align.CENTER)
         submit_btn.connect("clicked", lambda _b: self._on_submit_source(None, None))
         submit_row.add_suffix(submit_btn)
         helps.add(submit_row)
         notes.add(helps)
 
-        group = Adw.PreferencesGroup(title="Changelogs")
+        group = Adw.PreferencesGroup(title=_("Changelogs"))
         group.add(
             self._combo_pref(
-                "Keep results for",
+                _("Keep results for"),
                 "cache_days",
-                [("1 day", 1), ("3 days", 3), ("7 days", 7), ("14 days", 14), ("30 days", 30)],
+                [(ngettext("{n} day", "{n} days", d).format(n=d), d) for d in (1, 3, 7, 14, 30)],
             )
         )
-        hint = "Applies to lookups from now on; clear the cache to fetch again."
+        hint = _("Applies to lookups from now on; clear the cache to fetch again.")
         group.add(
             self._combo_pref(
-                "Versions per package",
+                _("Versions per package"),
                 "max_versions",
-                [("Automatic", 0), ("3", 3), ("6", 6), ("10", 10), ("15", 15), ("20", 20)],
+                [(_("Automatic"), 0), ("3", 3), ("6", 6), ("10", 10), ("15", 15), ("20", 20)],
                 hint,
             )
         )
         group.add(
             self._combo_pref(
-                "Lines per version",
+                _("Lines per version"),
                 "max_lines",
-                [("Automatic", 0), ("10", 10), ("20", 20), ("40", 40), ("60", 60), ("100", 100)],
+                [(_("Automatic"), 0), ("10", 10), ("20", 20), ("40", 40), ("60", 60), ("100", 100)],
                 hint,
             )
         )
         clear_row = Adw.ActionRow(
-            title="Clear changelog cache",
-            subtitle="Forget every saved changelog so it is looked up again.",
+            title=_("Clear changelog cache"),
+            subtitle=_("Forget every saved changelog so it is looked up again."),
         )
-        clear_btn = Gtk.Button(label="Clear")
+        clear_btn = Gtk.Button(label=_("Clear"))
         clear_btn.set_valign(Gtk.Align.CENTER)
         clear_btn.connect("clicked", self._on_clear_cache)
         clear_row.add_suffix(clear_btn)
@@ -240,7 +273,7 @@ class PrefsMixin:
         github = new_page("github", "GitHub", "dialog-password-symbolic")
         github.add(self._github_token_group())
 
-        keys = new_page("shortcuts", "Shortcuts", "input-keyboard-symbolic")
+        keys = new_page("shortcuts", _("Shortcuts"), "input-keyboard-symbolic")
         keys.add(self._shortcuts_group())
 
         if page:
@@ -258,9 +291,9 @@ class PrefsMixin:
         return dlg
 
     def _shortcuts_group(self) -> Adw.PreferencesGroup:
-        group = Adw.PreferencesGroup(title="Keyboard shortcuts")
+        group = Adw.PreferencesGroup(title=_("Keyboard shortcuts"))
         for title, label in self._SHORTCUTS:
-            row = Adw.ActionRow(title=title)
+            row = Adw.ActionRow(title=_(title))
             keys = Gtk.Label(label=label)
             keys.add_css_class("dim-label")
             keys.set_valign(Gtk.Align.CENTER)
@@ -289,7 +322,7 @@ class PrefsMixin:
         want = row.get_active()
         if set_autostart(want):
             return
-        self._show_toast("Could not change the start-at-login entry.")
+        self._show_toast(_("Could not change the start-at-login entry."))
         row.handler_block(self._autostart_handler)
         row.set_active(not want)
         row.handler_unblock(self._autostart_handler)
@@ -312,9 +345,15 @@ class PrefsMixin:
             self.selected_pkg.changelog = None
             if self.current_tab == "changelog":
                 self._render_detail()
-        btn.set_label("Cleared")
+        btn.set_label(_("Cleared"))
         btn.set_sensitive(False)
-        self._show_toast(f"Changelog cache cleared ({count} saved results).")
+        self._show_toast(
+            ngettext(
+                "Changelog cache cleared ({count} saved result).",
+                "Changelog cache cleared ({count} saved results).",
+                count,
+            ).format(count=count)
+        )
 
     def _on_shortcuts(self, action, param):
         self._on_preferences(action, param, "shortcuts")
@@ -325,8 +364,10 @@ class PrefsMixin:
         dlg.set_application_name("Pakchan")
         dlg.set_version(APP_VERSION)
         dlg.set_comments(
-            "A PAMAC-like package manager for Manjaro/Arch Linux "
-            "with real changelogs for Pacman, AUR, Flatpak, and Snap."
+            _(
+                "A PAMAC-like package manager for Manjaro/Arch Linux "
+                "with real changelogs for Pacman, AUR, Flatpak, and Snap."
+            )
         )
         dlg.set_website(SUBMIT_PAGE_URL)
         dlg.set_issue_url(ISSUES_URL)
@@ -338,7 +379,9 @@ class PrefsMixin:
             ]
         )
         dlg.set_copyright("© 2026 Jozef Gaal")
-        dlg.add_link("Donate", "https://buymeacoffee.com/dodog")
+        # Translators: put your own name here (and your e-mail or web page if you like)
+        dlg.set_translator_credits(_("translator-credits"))
+        dlg.add_link(_("Donate"), "https://buymeacoffee.com/dodog")
 
         # Show package counts as extra info
         n_pkgs = len(self.all_packages)
@@ -363,14 +406,14 @@ class PrefsMixin:
         """Save, replace or remove the token used for GitHub lookups."""
         have = GH_TOKEN_FILE.exists()
         group = Adw.PreferencesGroup(
-            title="GitHub token",
-            description=(
+            title=_("GitHub token"),
+            description=_(
                 "Usually not necessary. The token increases GitHub's limit from 60 "
                 "requests per hour to 5000. It needs no permissions."
             ),
         )
         steps = Gtk.Label(
-            label=(
+            label=_(
                 "How to get one:\n"
                 "1. Open the link below and log in to GitHub.\n"
                 "2. Leave all the boxes unticked and click “Generate token”.\n"
@@ -382,21 +425,22 @@ class PrefsMixin:
         steps.set_margin_bottom(6)
         group.add(steps)
         link = Gtk.LinkButton.new_with_label(
-            "https://github.com/settings/tokens/new?description=Pakchan", "Create a token on GitHub"
+            "https://github.com/settings/tokens/new?description=Pakchan",
+            _("Create a token on GitHub"),
         )
         link.set_halign(Gtk.Align.START)
         group.add(link)
         entry = Adw.PasswordEntryRow(
-            title="A token is saved — paste a new one to replace it"
+            title=_("A token is saved — paste a new one to replace it")
             if have
-            else "Paste your token here"
+            else _("Paste your token here")
         )
         entry.set_show_apply_button(True)
         entry.connect("apply", lambda row: self._on_github_token_response("save", row))
         group.add(entry)
         if have:
-            remove_row = Adw.ActionRow(title="Remove the saved token")
-            remove_btn = Gtk.Button(label="Remove")
+            remove_row = Adw.ActionRow(title=_("Remove the saved token"))
+            remove_btn = Gtk.Button(label=_("Remove"))
             remove_btn.add_css_class("destructive-action")
             remove_btn.set_valign(Gtk.Align.CENTER)
 
@@ -408,8 +452,9 @@ class PrefsMixin:
             remove_row.add_suffix(remove_btn)
             group.add(remove_row)
         note = Gtk.Label(
-            label=f"Saved in {GH_TOKEN_FILE}, readable only by you. "
-            "Pakchan sends it only to GitHub."
+            label=_("Saved in {path}, readable only by you. Pakchan sends it only to GitHub.").format(
+                path=GH_TOKEN_FILE
+            )
         )
         note.set_xalign(0)
         note.set_wrap(True)
@@ -421,21 +466,23 @@ class PrefsMixin:
     def _on_github_token_response(self, response: str, entry):
         if response == "remove":
             remove_github_token()
-            self._show_toast("GitHub token removed.")
+            self._show_toast(_("GitHub token removed."))
             return
         if response != "save":
             return
         token = entry.get_text().strip()
         if not token:
-            self._show_toast("No token entered — nothing was changed.")
+            self._show_toast(_("No token entered — nothing was changed."))
         elif not GH_TOKEN_RE.fullmatch(token):
             self._show_toast(
-                "That doesn't look like a GitHub token. Copy the whole token, "
-                "starting with ghp_ or github_pat_.",
+                _(
+                    "That doesn't look like a GitHub token. Copy the whole token, "
+                    "starting with ghp_ or github_pat_."
+                ),
                 timeout=10,
             )
         else:
-            self._show_toast("Checking the token with GitHub…", timeout=3)
+            self._show_toast(_("Checking the token with GitHub…"), timeout=3)
             threading.Thread(target=self._bg_check_github_token, args=(token,), daemon=True).start()
 
     def _bg_check_github_token(self, token: str):
@@ -449,24 +496,28 @@ class PrefsMixin:
     def _github_token_checked(self, token: str, ok, limit):
         if ok is False:
             self._show_toast(
-                "GitHub rejected this token, so it was not saved. Check your token.", timeout=10
+                _("GitHub rejected this token, so it was not saved. Check your token."), timeout=10
             )
             return False
         try:
             save_github_token(token)
         except OSError as e:
-            self._show_toast(f"Could not save the token: {e}", timeout=10)
+            self._show_toast(_("Could not save the token: {error}").format(error=e), timeout=10)
             return False
         reset_host_state()  # a rate-limit pause on api.github.com no longer applies
         if ok:
             self._show_toast(
-                f"GitHub token saved — {limit} lookups per hour."
+                ngettext(
+                    "GitHub token saved — {limit} lookup per hour.",
+                    "GitHub token saved — {limit} lookups per hour.",
+                    int(limit),
+                ).format(limit=limit)
                 if limit
-                else "GitHub token saved."
+                else _("GitHub token saved.")
             )
         else:
             self._show_toast(
-                "GitHub token saved, but it could not be checked right now (no connection?).",
+                _("GitHub token saved, but it could not be checked right now (no connection?)."),
                 timeout=10,
             )
         return False

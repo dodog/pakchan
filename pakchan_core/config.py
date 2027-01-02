@@ -1,8 +1,10 @@
 """Settings (the settings file and its values) and where the cache files live."""
 
 import json
+import re
 from pathlib import Path
 
+from .i18n import C_, N_, NC_
 from .util import config_home, dbg, write_text_atomic
 
 MAPPINGS_URL = "https://raw.githubusercontent.com/dodog/pakchan/refs/heads/main/data/mappings.json"
@@ -21,24 +23,30 @@ _SETTINGS_FILE = config_home() / "pakchan" / "settings.json"
 _THEMES = ("system", "light", "dark")
 
 # The pages of the sidebar: (key, label, icon). The sidebar, the Start page setting and the check of
-# that setting all read this one table.
+# that setting all read this one table. The labels are English ids: show them with page_label().
 PAGES = (
-    ("all", "All", "view-app-grid-symbolic"),
-    ("installed", "Installed", "computer-symbolic"),
-    ("updates", "Updates", "software-update-available-symbolic"),
+    ("all", NC_("page", "All"), "view-app-grid-symbolic"),
+    ("installed", NC_("page", "Installed"), "computer-symbolic"),
+    ("updates", NC_("page", "Updates"), "software-update-available-symbolic"),
     ("pacman", "Pacman", "system-software-update-symbolic"),
     ("aur", "AUR", "applications-development-symbolic"),
     ("flatpak", "Flatpak", "application-x-executable-symbolic"),
     ("snap", "Snap", "package-x-generic-symbolic"),
-    ("explicit", "Explicit", "starred-symbolic"),  # installed on purpose, not as a dependency
-    ("orphans", "Orphans", "user-trash-symbolic"),  # dependencies nothing needs any more
+    ("explicit", NC_("page", "Explicit"), "starred-symbolic"),  # installed on purpose, not as a dependency
+    ("orphans", NC_("page", "Orphans"), "user-trash-symbolic"),  # dependencies nothing needs any more
 )
 _START_PAGES = tuple(key for key, _label, _icon in PAGES)
 
+
+def page_label(label: str) -> str:
+    """The label of a page (its entry in PAGES) in the language of the user."""
+    return C_("page", label)
+
+
 PAGE_GROUPS = (
-    ("BROWSE", ("all", "installed", "updates")),
-    ("INSTALLED FROM", ("pacman", "aur", "flatpak", "snap")),
-    ("INSTALLED AS", ("explicit", "orphans")),  # why a package is on the system
+    (N_("BROWSE"), ("all", "installed", "updates")),
+    (N_("INSTALLED FROM"), ("pacman", "aur", "flatpak", "snap")),
+    (N_("INSTALLED AS"), ("explicit", "orphans")),  # why a package is on the system
 )
 # The icon of each package source (beside its badge, and in place of an app icon)
 SOURCE_ICONS = {
@@ -49,6 +57,7 @@ SOURCE_SETTINGS = {"aur": "source_aur", "flatpak": "source_flatpak", "snap": "so
 
 SETTING_DEFAULTS = {
     "theme": "system",
+    "language": "",  # a language code such as "sk"; "" = the language of the system
     "start_page": "installed",
     "start_sort": "Relevance",
     "cache_days": 7,
@@ -74,6 +83,8 @@ def _valid_setting(key: str, value) -> bool:
         return isinstance(value, int) and not isinstance(value, bool) and 300 <= value <= 10000
     if key == "theme":
         return value in _THEMES
+    if key == "language":
+        return isinstance(value, str) and (value == "" or bool(re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", value)))
     if key == "start_page":
         return value in _START_PAGES
     if key == "start_sort":
@@ -142,4 +153,12 @@ def cl_max_age() -> float:
     return get_setting("cache_days") * 86400
 
 
-SORT_OPTIONS = ["Relevance", "A → Z", "Z → A", "Size ↓", "Size ↑", "Updates first"]
+# The saved value of the sort order is the English text: show it with _()
+SORT_OPTIONS = [
+    N_("Relevance"),
+    N_("A → Z"),
+    N_("Z → A"),
+    N_("Size ↓"),
+    N_("Size ↑"),
+    N_("Updates first"),
+]

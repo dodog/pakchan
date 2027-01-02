@@ -10,6 +10,7 @@ from pathlib import Path
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from ..changelog.cache import cl_cache_forget
+from ..changelog.display import change_text, source_text
 from ..changelog.fetch import fetch_changelog
 from ..changelog.links import (
     ISSUES_URL,
@@ -20,6 +21,7 @@ from ..changelog.links import (
     submit_source_url,
 )
 from ..config import get_setting
+from ..i18n import C_, _, ngettext
 from ..model import Package
 from ..net import is_http_url
 from ..system.pkgbuild import fetch_aur_pkgbuild
@@ -31,6 +33,10 @@ bg_log = logging.getLogger("pakchan.detail")
 
 def _on_activate_link(_label, uri: str) -> bool:
     return not is_http_url(uri)
+
+
+def _bold(text: str) -> str:
+    return f"<b>{GLib.markup_escape_text(text)}</b>"
 
 
 class DetailMixin:
@@ -60,7 +66,7 @@ class DetailMixin:
         name_col.set_hexpand(True)
 
         self.d_name = Gtk.Label()
-        self.d_name.set_markup("<b>Select a package</b>")
+        self.d_name.set_markup(_bold(_("Select a package")))
         self.d_name.set_xalign(0)
         self.d_name.set_margin_bottom(2)
         self.d_name.set_ellipsize(Pango.EllipsizeMode.END)
@@ -68,7 +74,7 @@ class DetailMixin:
         header_row.append(name_col)
         box.append(header_row)
 
-        self.d_desc = Gtk.Label(label="Click a package to view details.")
+        self.d_desc = Gtk.Label(label=_("Click a package to view details."))
         self.d_desc.set_xalign(0)
         self.d_desc.set_margin_start(12)
         self.d_desc.set_margin_end(12)
@@ -84,9 +90,9 @@ class DetailMixin:
         self.tabs.set_homogeneous(True)
         self._tab_btns: dict[str, Gtk.ToggleButton] = {}
         for key, label in [
-            ("changelog", "Changelog"),
-            ("info", "Info"),
-            ("files", "Files"),
+            ("changelog", _("Changelog")),
+            ("info", _("Info")),
+            ("files", _("Files")),
             ("pkgbuild", "PKGBUILD"),
         ]:
             btn = Gtk.ToggleButton(label=label)
@@ -124,8 +130,8 @@ class DetailMixin:
     def _clear_detail(self):
         """Nothing selected: the panel goes back to how it looks at the start."""
         self.selected_pkg = None
-        self.d_name.set_markup("<b>Select a package</b>")
-        self.d_desc.set_text("Click a package to view details.")
+        self.d_name.set_markup(_bold(_("Select a package")))
+        self.d_desc.set_text(_("Click a package to view details."))
         self.d_icon.set_from_icon_name("package-x-generic-symbolic")
         self._clear()
         self._tab_btns["pkgbuild"].set_visible(False)
@@ -162,9 +168,9 @@ class DetailMixin:
         """A list of package names, shown in full. A long one starts folded behind an arrow:
         the count and the first names, and the whole list when it is opened."""
         if len(names) <= self._FOLD_AFTER:
-            self._info_row(label, ", ".join(names) or "none")
+            self._info_row(label, ", ".join(names) or _("none"))
             return
-        count = f"{len(names)} packages"
+        count = ngettext("{n} package", "{n} packages", len(names)).format(n=len(names))
         everything = ", ".join(names)
         summary = Gtk.Label(label=f"{count}: {everything}")
         summary.set_xalign(0)
@@ -213,50 +219,50 @@ class DetailMixin:
         self.d_box.append(hb)
 
     def _render_info(self, pkg: Package):
-        self._info_row("Source", pkg.repo.upper())
+        self._info_row(_("Source"), pkg.repo.upper())
         # Show the raw technical identifier
         if pkg.display_name and pkg.display_name != pkg.name:
-            label = "Application ID" if pkg.repo == "flatpak" else "Package name"
+            label = _("Application ID") if pkg.repo == "flatpak" else _("Package name")
             self._info_row(label, pkg.name)
         if pkg.installed:
-            self._info_row("Installed", pkg.version)
+            self._info_row(C_("package info", "Installed"), pkg.version)
             if pkg.has_update:
-                self._info_row("Update to", pkg.update_label)
+                self._info_row(_("Update to"), pkg.update_label)
             if pkg.installed_size:
-                self._info_row("On disk", pkg.installed_size)
+                self._info_row(_("On disk"), pkg.installed_size)
             if pkg.install_date:
                 self._info_row(
-                    "Install date",
+                    _("Install date"),
                     time.strftime("%Y-%m-%d %H:%M", time.localtime(pkg.install_date)),
                 )
         else:
-            self._info_row("Available", pkg.new_version)
+            self._info_row(_("Available"), pkg.new_version)
         if pkg.is_pacman_family:
             self._info_row(
-                "Install reason",
-                "Installed as a dependency" if pkg.is_dep else "Explicitly installed",
+                _("Install reason"),
+                _("Installed as a dependency") if pkg.is_dep else _("Explicitly installed"),
             )
         if pkg.license:
-            self._info_row("License", pkg.license)
+            self._info_row(_("License"), pkg.license)
         if pkg.url:
-            self._info_row("URL", pkg.url, is_url=True)
+            self._info_row(_("URL"), pkg.url, is_url=True)
         if pkg.depends:
-            self._info_row("Depends", pkg.depends)
+            self._info_row(_("Depends"), pkg.depends)
         if pkg.optdepends:
-            self._info_row("Optional deps", pkg.optdepends)
+            self._info_row(_("Optional deps"), pkg.optdepends)
         if pkg.is_pacman_family:
-            self._info_names_row("Required by", pkg.required_by)
+            self._info_names_row(_("Required by"), pkg.required_by)
             if pkg.optional_for:
-                self._info_names_row("Optional for", pkg.optional_for)
+                self._info_names_row(_("Optional for"), pkg.optional_for)
         if pkg.provides:
-            self._info_row("Provides", pkg.provides)
+            self._info_row(_("Provides"), pkg.provides)
         if pkg.conflicts:
-            self._info_row("Conflicts with", pkg.conflicts)
+            self._info_row(_("Conflicts with"), pkg.conflicts)
         if pkg.replaces:
-            self._info_row("Replaces", pkg.replaces)
+            self._info_row(_("Replaces"), pkg.replaces)
         if pkg.is_orphan:
             note = Gtk.Label(
-                label="ⓘ Nothing needs this package any more. It is listed under Orphans."
+                label=_("ⓘ Nothing needs this package any more. It is listed under Orphans.")
             )
             note.add_css_class("dim-label")
             note.set_xalign(0)
@@ -266,19 +272,19 @@ class DetailMixin:
             self.d_box.append(note)
         if pkg.is_pacman_family:
             btn = Gtk.Button(
-                label="Mark as explicitly installed" if pkg.is_dep else "Mark as a dependency"
+                label=_("Mark as explicitly installed") if pkg.is_dep else _("Mark as a dependency")
             )
             btn.set_halign(Gtk.Align.START)
             btn.set_margin_top(6)
             btn.set_tooltip_text(
-                "Keeps the package when unused dependencies are cleaned up"
+                _("Keeps the package when unused dependencies are cleaned up")
                 if pkg.is_dep
-                else "Lets it be listed as an orphan once nothing needs it"
+                else _("Lets it be listed as an orphan once nothing needs it")
             )
             btn.connect("clicked", lambda _: self._set_install_reason(pkg, not pkg.is_dep))
             self.d_box.append(btn)
         if not pkg.installed:
-            btn = Gtk.Button(label="Install")
+            btn = Gtk.Button(label=_("Install"))
             btn.add_css_class("suggested-action")
             btn.set_halign(Gtk.Align.START)
             btn.set_margin_top(10)
@@ -295,17 +301,17 @@ class DetailMixin:
         where = "GitHub" if github else host
         mins = round((info.get("until", 0) - time.time()) / 60)
         if mins >= 1:
-            text = (
-                f"⚠ {where}'s request limit is reached, so this lookup was cut short. "
-                f"It resets in about {mins} min."
-            )
+            text = _(
+                "⚠ {where}'s request limit is reached, so this lookup was cut short. "
+                "It resets in about {mins} min."
+            ).format(where=where, mins=mins)
         else:
-            text = (
-                f"⚠ {where}'s request limit was reached earlier, so this lookup was "
-                f"cut short. Press Refresh to try again."
-            )
+            text = _(
+                "⚠ {where}'s request limit was reached earlier, so this lookup was "
+                "cut short. Press Refresh to try again."
+            ).format(where=where)
         if github:
-            text += " A free GitHub token (menu → GitHub token…) raises the limit."
+            text += " " + _("A free GitHub token (Preferences → GitHub) raises the limit.")
         lbl = Gtk.Label(label=text)
         lbl.add_css_class("stale-warn")
         lbl.set_xalign(0)
@@ -319,15 +325,15 @@ class DetailMixin:
         ref_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         if (pkg.changelog or {}).get("_from_cache"):
             ref_row.append(self._make_cached_icon())
-        ref_btn = Gtk.Button(label="↻ Refresh")
+        ref_btn = Gtk.Button(label=_("↻ Refresh"))
         ref_btn.add_css_class("flat")
         ref_btn.set_halign(Gtk.Align.START)
         ref_btn.connect("clicked", lambda _: self._force_refresh_cl(pkg))
         ref_row.append(ref_btn)
         if changelog_missing(pkg.changelog or {}):
-            sub_btn = Gtk.Button(label="Submit changelog source")
+            sub_btn = Gtk.Button(label=_("Submit changelog source"))
             sub_btn.add_css_class("suggested-action")
-            sub_btn.set_tooltip_text("Tell Pakchan where this package's changelog is")
+            sub_btn.set_tooltip_text(_("Tell Pakchan where this package's changelog is"))
             sub_btn.connect("clicked", lambda _: self._open_uri(submit_source_url(pkg)))
             ref_row.append(sub_btn)
         else:
@@ -341,7 +347,7 @@ class DetailMixin:
             sp.set_size_request(24, 24)
             sp.set_halign(Gtk.Align.CENTER)
             self.d_box.append(sp)
-            lbl = Gtk.Label(label="Fetching changelog…")
+            lbl = Gtk.Label(label=_("Fetching changelog…"))
             lbl.add_css_class("dim-label")
             lbl.set_halign(Gtk.Align.CENTER)
             self.d_box.append(lbl)
@@ -356,7 +362,7 @@ class DetailMixin:
             err.add_css_class("error")
             err.set_wrap(True)
             self.d_box.append(err)
-            rb = Gtk.Button(label="Retry")
+            rb = Gtk.Button(label=_("Retry"))
             rb.set_halign(Gtk.Align.CENTER)
             rb.connect("clicked", lambda _: self._force_refresh_cl(pkg))
             self.d_box.append(rb)
@@ -368,7 +374,9 @@ class DetailMixin:
             url = pkg.changelog.get("_link_url", "")
             escaped_url = GLib.markup_escape_text(url)
             link_lbl = Gtk.Label()
-            link_lbl.set_markup(f'See <a href="{escaped_url}">{escaped_url}</a> for details.')
+            link_lbl.set_markup(
+                _("See {link} for details.").format(link=f'<a href="{escaped_url}">{escaped_url}</a>')
+            )
             link_lbl.connect("activate-link", _on_activate_link)
             link_lbl.set_xalign(0)
             link_lbl.set_wrap(True)
@@ -400,12 +408,14 @@ class DetailMixin:
                 path_part = re.sub(r"^https?://[^/]+/?", "", src_url)
                 if path_part and path_part in desc_text:
                     desc_text = desc_text.replace(path_part, "").rstrip(" —-")
-            escaped_desc = GLib.markup_escape_text(f"Source: {desc_text}".rstrip())
+            escaped_desc = GLib.markup_escape_text(
+                _("Source: {description}").format(description=source_text(desc_text)).rstrip()
+            )
             escaped_url = GLib.markup_escape_text(src_url)
             src.set_markup(f'{escaped_desc}  <a href="{escaped_url}">{escaped_url}</a>')
             src.connect("activate-link", _on_activate_link)
         else:
-            src.set_text(f"Source: {src_desc}")
+            src.set_text(_("Source: {description}").format(description=source_text(src_desc)))
         src.add_css_class("dim-label")
         src.set_margin_bottom(2)
         self.d_box.append(src)
@@ -418,7 +428,9 @@ class DetailMixin:
             escaped_url = GLib.markup_escape_text(manual_url)
             manual_lbl = Gtk.Label()
             manual_lbl.set_markup(
-                f'Please check manually at: <a href="{escaped_url}">{escaped_url}</a>'
+                _("Please check manually at: {link}").format(
+                    link=f'<a href="{escaped_url}">{escaped_url}</a>'
+                )
             )
             manual_lbl.connect("activate-link", _on_activate_link)
             manual_lbl.set_xalign(0)
@@ -431,8 +443,13 @@ class DetailMixin:
 
         # Stale warning
         if pkg.changelog.get("_stale"):
+            days = get_setting("cache_days")
             stale_lbl = Gtk.Label(
-                label=f"⚠ Cached data may be outdated (>{get_setting('cache_days')} days)"
+                label=ngettext(
+                    "⚠ Cached data may be outdated (>{days} day)",
+                    "⚠ Cached data may be outdated (>{days} days)",
+                    days,
+                ).format(days=days)
             )
             stale_lbl.add_css_class("stale-warn")
             stale_lbl.set_xalign(0)
@@ -441,7 +458,7 @@ class DetailMixin:
         # Newest version found didn't match the installed/pending version
         if pkg.changelog.get("_version_mismatch"):
             mismatch_lbl = Gtk.Label(
-                label="⚠ This may not be the changelog for the current version"
+                label=_("⚠ This may not be the changelog for the current version")
             )
             mismatch_lbl.add_css_class("stale-warn")
             mismatch_lbl.set_xalign(0)
@@ -450,8 +467,10 @@ class DetailMixin:
         # Newest entry is new enough, but unconfirmed
         elif pkg.changelog.get("_version_unconfirmed"):
             unconfirmed_lbl = Gtk.Label(
-                label="ℹ Exact update version not listed below — "
-                "check the source link above for details"
+                label=_(
+                    "ℹ Exact update version not listed below — "
+                    "check the source link above for details"
+                )
             )
             unconfirmed_lbl.add_css_class("dim-label")
             unconfirmed_lbl.set_xalign(0)
@@ -489,7 +508,7 @@ class DetailMixin:
                 bul.add_css_class("dim-label")
                 bul.set_valign(Gtk.Align.START)
                 rb2.append(bul)
-                cl = Gtk.Label(label=change)
+                cl = Gtk.Label(label=change_text(change))
                 cl.set_xalign(0)
                 cl.set_wrap(True)
                 cl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -506,7 +525,7 @@ class DetailMixin:
         trace = pkg.changelog.get("_debug") if pkg.changelog else None
         if not trace:
             return
-        expander = Gtk.Expander(label="Debug: resolution steps")
+        expander = Gtk.Expander(label=_("Debug: resolution steps"))
         expander.set_margin_top(6)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         box.set_margin_start(8)
@@ -519,7 +538,7 @@ class DetailMixin:
             lbl.set_wrap(True)
             lbl.set_selectable(True)
             box.append(lbl)
-        copy_btn = Gtk.Button(label="Copy trace")
+        copy_btn = Gtk.Button(label=_("Copy trace"))
         copy_btn.add_css_class("flat")
         copy_btn.set_halign(Gtk.Align.START)
         copy_btn.set_margin_top(4)
@@ -531,7 +550,7 @@ class DetailMixin:
     def _copy_debug_trace(self, trace: list[str]):
         clipboard = self.get_clipboard()
         clipboard.set(str("\n".join(trace)))
-        self.footer.set_text("Debug trace copied to clipboard.")
+        self.footer.set_text(_("Debug trace copied to clipboard."))
 
     def _force_refresh_cl(self, pkg: Package):
         cl_cache_forget(pkg.cl_key)
@@ -542,7 +561,7 @@ class DetailMixin:
     def _render_files(self, pkg: Package):
         """Walk the real Flatpak deploy directory; run pacman -Ql (repo and AUR packages) off the main thread."""
         if not pkg.installed:
-            note = Gtk.Label(label="Not installed — nothing to list yet.")
+            note = Gtk.Label(label=_("Not installed — nothing to list yet."))
             note.add_css_class("dim-label")
             note.set_halign(Gtk.Align.CENTER)
             note.set_margin_top(20)
@@ -555,7 +574,7 @@ class DetailMixin:
             sp.set_size_request(24, 24)
             sp.set_halign(Gtk.Align.CENTER)
             self.d_box.append(sp)
-            lbl = Gtk.Label(label="Reading file list…")
+            lbl = Gtk.Label(label=_("Reading file list…"))
             lbl.add_css_class("dim-label")
             lbl.set_halign(Gtk.Align.CENTER)
             self.d_box.append(lbl)
@@ -600,7 +619,7 @@ class DetailMixin:
             self.d_box.append(lab)
             return
 
-        note = Gtk.Label(label="File list not available.")
+        note = Gtk.Label(label=_("File list not available."))
         note.add_css_class("dim-label")
         note.set_wrap(True)
         self.d_box.append(note)
@@ -626,7 +645,7 @@ class DetailMixin:
             sp.set_size_request(24, 24)
             sp.set_halign(Gtk.Align.CENTER)
             self.d_box.append(sp)
-            lbl = Gtk.Label(label="Downloading PKGBUILD…")
+            lbl = Gtk.Label(label=_("Downloading PKGBUILD…"))
             lbl.add_css_class("dim-label")
             lbl.set_halign(Gtk.Align.CENTER)
             self.d_box.append(lbl)
@@ -639,7 +658,7 @@ class DetailMixin:
         if text is None:
             detail = hit[2] if len(hit) > 2 else ""
             err = Gtk.Label(
-                label="Could not get the PKGBUILD from the AUR." + (f"\n{detail}" if detail else "")
+                label=_("Could not get the PKGBUILD from the AUR.") + (f"\n{detail}" if detail else "")
             )
             err.add_css_class("error")
             err.set_wrap(True)
@@ -647,7 +666,7 @@ class DetailMixin:
             err.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
             err.set_selectable(True)
             self.d_box.append(err)
-            rb = Gtk.Button(label="Retry")
+            rb = Gtk.Button(label=_("Retry"))
             rb.set_halign(Gtk.Align.START)
             rb.connect(
                 "clicked",
@@ -660,11 +679,15 @@ class DetailMixin:
         tree_url = GLib.markup_escape_text(
             f"https://aur.archlinux.org/cgit/aur.git/tree/?h={quoted}"
         )
+        link = '<a href="{}">{}</a>'.format(
+            tree_url, GLib.markup_escape_text(_("View all files of this package"))
+        )
         note = Gtk.Label()
         note.set_markup(
-            "AUR packages are not vetted. Read this script before installing: it runs on "
-            "your machine during the build, and any install scripts run as root. "
-            f'<a href="{tree_url}">View all files of this package</a>'
+            _(
+                "AUR packages are not vetted. Read this script before installing: it runs on "
+                "your machine during the build, and any install scripts run as root. {link}"
+            ).format(link=link)
         )
         note.connect("activate-link", _on_activate_link)
         note.set_xalign(0)
@@ -679,7 +702,8 @@ class DetailMixin:
         if len(shown) > self._PKGBUILD_MAX_CHARS:
             shown = (
                 shown[: self._PKGBUILD_MAX_CHARS]
-                + "\n\n[… cut: the file is longer than shown here]"
+                + "\n\n"
+                + _("[… cut: the file is longer than shown here]")
             )
         tv = Gtk.TextView()
         tv.set_editable(False)
@@ -710,7 +734,7 @@ class DetailMixin:
         lines = []
         more = 0
         try:
-            out, _, rc = run(["pacman", "-Ql", pkg.name])
+            out, _err, rc = run(["pacman", "-Ql", pkg.name])
             if rc == 0:
                 all_lines = out.splitlines()
                 more = max(0, len(all_lines) - self._FILES_SHOWN)
@@ -733,12 +757,16 @@ class DetailMixin:
                     lab.set_selectable(True)
                     self.d_box.append(lab)
                 if more:
-                    rest = Gtk.Label(label=f"… and {more} more file{'s' if more != 1 else ''}")
+                    rest = Gtk.Label(
+                        label=ngettext("… and {n} more file", "… and {n} more files", more).format(
+                            n=more
+                        )
+                    )
                     rest.add_css_class("dim-label")
                     rest.set_xalign(0)
                     self.d_box.append(rest)
             else:
-                note = Gtk.Label(label="File list not available.")
+                note = Gtk.Label(label=_("File list not available."))
                 note.add_css_class("dim-label")
                 note.set_wrap(True)
                 self.d_box.append(note)
@@ -769,28 +797,28 @@ class DetailMixin:
     def _report_button(self, pkg) -> Gtk.MenuButton:
         """Report button"""
         btn = Gtk.MenuButton()
-        btn.set_child(Adw.ButtonContent(icon_name="dialog-warning-symbolic", label="Report"))
+        btn.set_child(Adw.ButtonContent(icon_name="dialog-warning-symbolic", label=_("Report")))
         btn.add_css_class("flat")
-        btn.set_tooltip_text("Report a wrong changelog")
+        btn.set_tooltip_text(_("Report a wrong changelog"))
         pop = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         box.set_margin_top(6)
         box.set_margin_bottom(6)
         box.set_margin_start(6)
         box.set_margin_end(6)
-        note = Gtk.Label(label="Sending a report needs a GitHub account.")
+        note = Gtk.Label(label=_("Sending a report needs a GitHub account."))
         note.add_css_class("dim-label")
         box.append(note)
-        send = Gtk.Button(label="Report on GitHub")
+        send = Gtk.Button(label=_("Report on GitHub"))
         send.add_css_class("flat")
         send.connect(
             "clicked",
             lambda _b: (pop.popdown(), self._open_uri(report_changelog_url(pkg, pkg.changelog))),
         )
         box.append(send)
-        see = Gtk.Button(label="See reported problems")
+        see = Gtk.Button(label=_("See reported problems"))
         see.add_css_class("flat")
-        see.set_tooltip_text("Opens the list of issues; no login needed to read it")
+        see.set_tooltip_text(_("Opens the list of issues; no login needed to read it"))
         see.connect("clicked", lambda _b: (pop.popdown(), self._open_uri(ISSUES_URL)))
         box.append(see)
         pop.set_child(box)

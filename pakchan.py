@@ -23,6 +23,12 @@ gi.require_version("Adw", "1")
 import os
 import sys
 
+# The language chosen in the preferences must be in place before GTK starts: it reads it then
+from pakchan_core.config import get_setting as _early_setting
+from pakchan_core.i18n import apply_language
+
+apply_language(_early_setting("language"))
+
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 # Force GTK's Cairo renderer to avoid Zink/Vulkan driver warnings
@@ -32,6 +38,7 @@ os.environ.setdefault("GSK_RENDERER", "cairo")
 from pakchan_core.changelog.cache import cl_db_flush, cl_db_load
 from pakchan_core.changelog.mappings import load_mappings_from_cache, refresh_mappings_bg
 from pakchan_core.config import CACHE_DIR, get_setting, set_setting, start_page
+from pakchan_core.i18n import _
 from pakchan_core.model import Package
 from pakchan_core.net import is_http_url, set_network_available
 from pakchan_core.system import aur
@@ -67,7 +74,7 @@ class PakchanApp(Adw.Application):
             0,
             GLib.OptionFlags.NONE,
             GLib.OptionArg.NONE,
-            "Start hidden in the tray (needs the tray setting)",
+            _("Start hidden in the tray (needs the tray setting)"),
             None,
         )
         self.connect("handle-local-options", self._on_local_options)
@@ -240,6 +247,7 @@ class PakchanWindow(
         self._cl_inflight: set[str] = set()
         self._enrich_inflight: set[str] = set()
         self._update_status = ""
+        self._update_offline = False  # the last online update check could not reach the servers
         self._update_busy = False
         self._update_pending = False
         self.current_tab = "changelog"
@@ -317,27 +325,27 @@ class PakchanWindow(
         hb.set_title_widget(Gtk.Label(label="Pakchan"))
 
         ref = Gtk.Button(icon_name="view-refresh-symbolic")
-        ref.set_tooltip_text("Refresh packages")
+        ref.set_tooltip_text(_("Refresh packages"))
         ref.connect("clicked", lambda _: self._load_packages())
         hb.pack_start(ref)
 
         # Shown only when the window is narrow and the categories fold away
         self.sidebar_toggle = Gtk.ToggleButton(icon_name="sidebar-show-symbolic")
-        self.sidebar_toggle.set_tooltip_text("Show categories")
+        self.sidebar_toggle.set_tooltip_text(_("Show categories"))
         self.sidebar_toggle.set_visible(False)
         hb.pack_start(self.sidebar_toggle)
 
         # ── Hamburger menu ────────────────────────────────────────────────────
         menu_btn = Gtk.MenuButton()
         menu_btn.set_icon_name("open-menu-symbolic")
-        menu_btn.set_tooltip_text("Menu")
+        menu_btn.set_tooltip_text(_("Menu"))
 
         menu = Gio.Menu()
-        menu.append("Install from file…", "win.install_file")
-        menu.append("Refresh databases", "win.refresh_databases")
-        menu.append("Preferences", "win.preferences")
-        menu.append("Submit changelog source", "win.submit_source")
-        menu.append("About Pakchan", "win.about")
+        menu.append(_("Install from file…"), "win.install_file")
+        menu.append(_("Refresh databases"), "win.refresh_databases")
+        menu.append(_("Preferences"), "win.preferences")
+        menu.append(_("Submit changelog source"), "win.submit_source")
+        menu.append(_("About Pakchan"), "win.about")
         menu_btn.set_menu_model(menu)
         hb.pack_end(menu_btn)
 
@@ -369,7 +377,7 @@ class PakchanWindow(
 
         # Warning banner for when the sync databases could not be read (hidden by default)
         self.sync_banner = Adw.Banner(
-            title=(
+            title=_(
                 "⚠ Official sync DB could not be read. "
                 "All packages shown as AUR/foreign. Run: sudo pacman -Sy"
             )
@@ -379,8 +387,8 @@ class PakchanWindow(
 
         # Loading page
         self.status_page = Adw.StatusPage()
-        self.status_page.set_title("Loading packages…")
-        self.status_page.set_description("Reading local package databases")
+        self.status_page.set_title(_("Loading packages…"))
+        self.status_page.set_description(_("Reading local package databases"))
         self.status_page.set_icon_name("system-software-update-symbolic")
         self.status_page.set_vexpand(True)
 
@@ -431,7 +439,7 @@ class PakchanWindow(
         self.update_revealer.set_child(self._build_update_panel())
         root.append(self.update_revealer)
 
-        self.footer = Gtk.Label(label="Ready")
+        self.footer = Gtk.Label(label=_("Ready"))
         self.footer.set_xalign(0)
         self.footer.set_ellipsize(
             Pango.EllipsizeMode.END
@@ -482,19 +490,19 @@ class PakchanWindow(
 
     def _copy_text_to_clipboard(self, text: str):
         self.get_clipboard().set(text)
-        self.footer.set_text(f"Copied “{text}” to clipboard.")
+        self.footer.set_text(_("Copied “{text}” to clipboard.").format(text=text))
 
     def _open_uri(self, url: str):
         if not url:
             return
         if not is_http_url(url):
-            self.footer.set_text("Refusing to open a non-http(s) link.")
+            self.footer.set_text(_("Refusing to open a non-http(s) link."))
             return
         try:
             Gio.AppInfo.launch_default_for_uri(url, None)
         except GLib.Error:
             dbg(f"could not open {url}")
-            self._show_toast("Could not open the browser.")
+            self._show_toast(_("Could not open the browser."))
 
     def _show_toast(
         self, title: str, timeout: int = 8, button_label: str | None = None, button_cb=None

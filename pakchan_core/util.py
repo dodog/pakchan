@@ -9,6 +9,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+from .i18n import _
+
 _dbg_local = threading.local()
 
 
@@ -21,7 +23,7 @@ def bullet_list(items: list, limit: int = 12) -> str:
     """The first `limit` items as "• item" lines, and how many more there are."""
     text = "\n".join(f"• {n}" for n in items[:limit])
     if len(items) > limit:
-        text += f"\n…and {len(items) - limit} more"
+        text += "\n" + _("…and {n} more").format(n=len(items) - limit)
     return text
 
 

@@ -9,6 +9,7 @@ import re
 import shutil
 import tempfile
 
+from ..i18n import N_, _
 from ..util import bullet_list, run, run_group
 
 log = logging.getLogger("pakchan.package-file")
@@ -32,7 +33,7 @@ _INFO_KEYS = {
 }
 _FIELD_RE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
-PENDING_UPDATES_NOTE = (
+PENDING_UPDATES_NOTE = N_(  # shown with _()
     "There are updates waiting to be processed. It is recommended that you perform a full "
     "update before installing new packages to avoid a partial system update (Updates tab → "
     "Select all). You can still start the installation right now."
@@ -87,13 +88,13 @@ def pkg_file_info(path: str) -> tuple:
     if info.get("name") and info.get("version"):
         return info, ""
     lines = [ln.strip() for ln in (err or out).splitlines() if ln.strip()]
-    return None, lines[-1] if lines else "pacman could not read the file"
+    return None, lines[-1] if lines else _("pacman could not read the file")
 
 
 def compare_versions(new: str, old: str) -> int | None:
     """Positive if `new` is a newer version than `old`, 0 if the same, negative if older;
     None when vercmp cannot say."""
-    out, _, rc = run(["vercmp", new, old], timeout=5)
+    out, _err, rc = run(["vercmp", new, old], timeout=5)
     try:
         return int(out.strip()) if rc == 0 else None
     except ValueError:
@@ -115,26 +116,39 @@ def describe_file_install(
     blocks = [head]
     if installed:
         if cmp is None:
-            blocks.append(f"Installed now: {installed}.")
+            blocks.append(_("Installed now: {version}.").format(version=installed))
         elif cmp > 0:
-            blocks.append(f"This replaces the installed version {installed} (the file is newer).")
+            blocks.append(
+                _("This replaces the installed version {version} (the file is newer).").format(
+                    version=installed
+                )
+            )
         elif cmp < 0:
-            blocks.append(f"Downgrade: version {installed} is installed, this file is older.")
+            blocks.append(
+                _("Downgrade: version {version} is installed, this file is older.").format(
+                    version=installed
+                )
+            )
         else:
             blocks.append(
-                f"The same version ({installed}) is installed already; it is put in again."
+                _("The same version ({version}) is installed already; it is put in again.").format(
+                    version=installed
+                )
             )
     if needed:
         blocks.append(
-            "Pacman will also install or update these, because the file needs them:\n"
-            + bullet_list(needed, 8)
+            _("Pacman will also install or update these, because the file needs them:\n{packages}").format(
+                packages=bullet_list(needed, 8)
+            )
         )
     if info.get("install_script", "").lower() == "yes":
-        blocks.append("This package has an install script, which runs as root.")
+        blocks.append(_("This package has an install script, which runs as root."))
     blocks.append(
-        "A package file is not checked by the repositories. "
-        "Install only files from a source you trust."
+        _(
+            "A package file is not checked by the repositories. "
+            "Install only files from a source you trust."
+        )
     )
     if pending and not installed:
-        blocks.append(PENDING_UPDATES_NOTE)
+        blocks.append(_(PENDING_UPDATES_NOTE))
     return "\n\n".join(blocks)

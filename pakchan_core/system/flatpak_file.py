@@ -7,6 +7,8 @@ can read and describe; a bundle is a binary that only Flatpak itself can open.
 import configparser
 import re
 
+from ..i18n import _
+
 MAX_REF_BYTES = 256 * 1024  # a .flatpakref is a few lines (and maybe a key)
 
 # An application ID such as org.gimp.GIMP
@@ -64,12 +66,14 @@ def read_flatpakref(path: str) -> tuple:
         with open(path, "rb") as f:
             data = f.read(MAX_REF_BYTES + 1)
     except OSError as e:
-        return None, f"the file could not be read: {e.strerror or e}"
+        return None, _("the file could not be read: {reason}").format(reason=e.strerror or e)
     if len(data) > MAX_REF_BYTES:
-        return None, "the file is too large for a .flatpakref"
+        return None, _("the file is too large for a .flatpakref")
     info = parse_flatpakref(data.decode("utf-8", errors="replace"))
     if info is None:
-        return None, "it is not a valid .flatpakref (no [Flatpak Ref] with an application ID)"
+        return None, _(
+            "it is not a valid .flatpakref (no [Flatpak Ref] with an application ID)"
+        )
     return info, ""
 
 
@@ -85,36 +89,42 @@ def describe_flatpak_file(kind: str, info: dict, remote_known: bool = False) -> 
 
     info: for a .flatpakref what parse_flatpakref returns; for a bundle {"size": bytes}.
     remote_known: the file's repository is already set up in Flatpak."""
-    trust = "Install only files from a source you trust."
+    trust = _("Install only files from a source you trust.")
     if kind == "bundle":
         return (
-            f"A Flatpak bundle ({_size(info.get('size', 0))}).\n\n"
-            "Its contents can only be shown by Flatpak while it installs; the log will "
-            "have the details. It may fetch the runtime it needs from a remote you "
-            f"already have.\n\n{trust}"
+            _("A Flatpak bundle ({size}).").format(size=_size(info.get("size", 0)))
+            + "\n\n"
+            + _(
+                "Its contents can only be shown by Flatpak while it installs; the log will "
+                "have the details. It may fetch the runtime it needs from a remote you "
+                "already have."
+            )
+            + f"\n\n{trust}"
         )
     first = info["title"] or info["name"]
     details = [
         info["name"] if info["title"] else "",
         info["branch"],
-        "runtime" if info["runtime"] else "",
+        _("runtime") if info["runtime"] else "",
     ]
     details_line = " · ".join(d for d in details if d)
     blocks = [first + (f"\n{details_line}" if details_line else "")]
     if info["comment"]:
         blocks.append(info["comment"])
     if info["url"]:
-        source = f"It is installed from {info['url']}"
         if remote_known:
-            source += ", a remote you already have."
+            source = _("It is installed from {url}, a remote you already have.")
         else:
-            source += ". That remote is added to Flatpak too."
+            source = _("It is installed from {url}. That remote is added to Flatpak too.")
+        source = source.format(url=info["url"])
         if info["url"].lower().startswith("http://"):
-            source += "\nThis address is not encrypted."
+            source += "\n" + _("This address is not encrypted.")
         blocks.append(source)
     if info["runtime_repo"]:
         blocks.append(
-            "It may also add this remote for the runtimes it needs:\n" + info["runtime_repo"]
+            _("It may also add this remote for the runtimes it needs:\n{url}").format(
+                url=info["runtime_repo"]
+            )
         )
     blocks.append(trust)
     return "\n\n".join(blocks)

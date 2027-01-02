@@ -1763,10 +1763,10 @@ def run_checks(app):
         t for t in (show(dict(link, _rate_limited=in_11_minutes)) and labels()) if "limit" in t
     )
     check(
-        "limit hint (link view): GitHub, minutes left, token menu",
+        "limit hint (link view): GitHub, minutes left, where the token goes",
         "GitHub's request limit is reached" in shown
         and "about 11 min" in shown
-        and "GitHub token…" in shown,
+        and "Preferences → GitHub" in shown,
     )
     check(
         "limit hint: the link is still shown", any("github.com/o/r/releases" in t for t in labels())

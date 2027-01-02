@@ -1,0 +1,2289 @@
+# Slovak translations for pakchan.
+# This file is distributed under the same license as the pakchan package.
+# Jozef Gaal <preklady@mayday.sk>, 2027.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: pakchan v2.3.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-02 11:49+0100\n"
+"PO-Revision-Date: 2027-01-02 14:01+0100\n"
+"Last-Translator: Jozef Gaal <preklady@mayday.sk>\n"
+"Language-Team: Jozef Gaal <preklady@mayday.sk>\n"
+"Language: sk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+"X-Generator: Poedit 3.10\n"
+
+#: pakchan_core/config.py:28
+msgctxt "page"
+msgid "All"
+msgstr "Všetky"
+
+#: pakchan_core/config.py:29
+msgctxt "page"
+msgid "Installed"
+msgstr "Nainštalované"
+
+#: pakchan_core/config.py:30
+msgctxt "page"
+msgid "Updates"
+msgstr "Aktualizácie"
+
+#: pakchan_core/config.py:35
+msgctxt "page"
+msgid "Explicit"
+msgstr "Explicitné"
+
+#: pakchan_core/config.py:36
+msgctxt "page"
+msgid "Orphans"
+msgstr "Osirelé"
+
+#: pakchan_core/config.py:47
+msgid "BROWSE"
+msgstr "PREHLIADAŤ"
+
+#: pakchan_core/config.py:48
+msgid "INSTALLED FROM"
+msgstr "NAINŠTALOVANÉ Z"
+
+#: pakchan_core/config.py:49
+msgid "INSTALLED AS"
+msgstr "NAINŠTALOVANÉ AKO"
+
+#: pakchan_core/config.py:158
+msgid "Relevance"
+msgstr "Relevantnosť"
+
+#: pakchan_core/config.py:159
+msgid "A → Z"
+msgstr "A → Z"
+
+#: pakchan_core/config.py:160
+msgid "Z → A"
+msgstr "Z → A"
+
+#: pakchan_core/config.py:161
+msgid "Size ↓"
+msgstr "Veľkosť ↓"
+
+#: pakchan_core/config.py:162
+msgid "Size ↑"
+msgstr "Veľkosť ↑"
+
+#: pakchan_core/config.py:163
+msgid "Updates first"
+msgstr "Najprv aktualizácie"
+
+#: pakchan_core/changelog/display.py:16
+msgid "Changelog not found."
+msgstr "Zoznam zmien sa nenašiel."
+
+#: pakchan_core/changelog/display.py:17
+msgid "Release notes not available on Flathub."
+msgstr "Poznámky k verzii nie sú dostupné na Flathub."
+
+#: pakchan_core/changelog/display.py:18
+msgid "Snap Store doesn't provide release notes for this package."
+msgstr "Snap Store pre tento balík poznámky k vydaniu neposkytuje."
+
+#: pakchan_core/changelog/display.py:19
+msgid "See GitHub for release notes."
+msgstr "Poznámky k vydaniu nájdete na stránke GitHub."
+
+#: pakchan_core/changelog/display.py:26
+msgid "Upstream repo link"
+msgstr "Odkaz na repozitár projektu"
+
+#: pakchan_core/changelog/display.py:27
+msgid "Release page"
+msgstr "Stránka vydaní"
+
+#: pakchan_core/changelog/display.py:28
+msgid "Release notes (auto-detected)"
+msgstr "Poznámky k vydaniu (zistené automaticky)"
+
+#: pakchan_core/changelog/display.py:29
+msgid "Release notes (auto-detected, followed index link)"
+msgstr "Poznámky k vydaniu (zistené automaticky, cez odkaz z indexu)"
+
+#: pakchan_core/changelog/display.py:30
+msgid "Local AppStream metadata"
+msgstr "Lokálne metadáta AppStream"
+
+#: pakchan_core/changelog/display.py:31
+msgid "Flathub AppStream metadata"
+msgstr "Metadáta AppStream z Flathub"
+
+#: pakchan_core/changelog/display.py:32
+msgid "unavailable"
+msgstr "nedostupné"
+
+#: pakchan_core/changelog/display.py:39
+msgid "installed version — may not include the update"
+msgstr "nainštalovaná verzia — nemusí obsahovať aktualizáciu"
+
+#: pakchan_core/changelog/display.py:40
+msgid "may not include the latest release"
+msgstr "nemusí obsahovať najnovšie vydanie"
+
+#: pakchan_core/changelog/display.py:56
+#, python-brace-format
+msgid "Release {version}"
+msgstr "Vydanie {version}"
+
+#: pakchan_core/changelog/display.py:72
+#, python-brace-format
+msgid "{forge} repo mapping"
+msgstr "Priradený repozitár {forge}"
+
+#: pakchan_core/changelog/display.py:74
+#, python-brace-format
+msgid "Custom ({parser})"
+msgstr "Vlastný parser ({parser})"
+
+#: pakchan_core/changelog/fetch.py:396
+msgid "Unknown repo."
+msgstr "Neznámy repozitár."
+
+#: pakchan_core/changelog/fetch.py:412
+#, python-brace-format
+msgid ""
+"Lookup took longer than {seconds} s and was stopped. Retry, or check the project's "
+"page manually."
+msgstr ""
+"Vyhľadávanie trvalo dlhšie ako {seconds} s a bolo zastavené. Skúste to znova alebo "
+"skontrolujte stránku projektu ručne."
+
+#: pakchan_core/net.py:215
+#, python-brace-format
+msgid "{hosts} and {n} more"
+msgstr "{hosts} a {n} ďalších"
+
+#: pakchan_core/net.py:217
+msgid "No network connection. Connect and press Retry."
+msgstr "Žiadne sieťové pripojenie. Pripojte sa a stlačte Skúsiť znova."
+
+#: pakchan_core/net.py:219
+#, python-brace-format
+msgid "Request limit reached on {hosts}. Retry later."
+msgstr "Dosiahnutý limit požiadaviek na {hosts}. Skúste to neskôr."
+
+#: pakchan_core/net.py:221
+msgid "A GitHub token (Preferences → GitHub) raises the limit."
+msgstr "GitHub token (Nastavenia → GitHub) zvýši limit."
+
+#: pakchan_core/net.py:224
+#, python-brace-format
+msgid ""
+"Couldn't reach {hosts}, so no changelog could be confirmed. The site may be down or "
+"blocked; retry in a few minutes."
+msgstr ""
+"Nepodarilo sa pripojiť k {hosts}, preto sa zoznam zmien nedal potvrdiť. Stránka "
+"môže byť nedostupná alebo blokovaná; skúste to o niekoľko minút."
+
+#: pakchan_core/net.py:229
+msgid ""
+"Some sources didn't answer in time, so no changelog could be confirmed. Retry in a "
+"few minutes."
+msgstr ""
+"Niektoré zdroje neodpovedali včas, preto sa zoznam zmien nedal potvrdiť. Skúste to "
+"o niekoľko minút."
+
+#: pakchan_core/system/flatpak_file.py:69
+#, python-brace-format
+msgid "the file could not be read: {reason}"
+msgstr "súbor sa nepodarilo prečítať: {reason}"
+
+#: pakchan_core/system/flatpak_file.py:71
+msgid "the file is too large for a .flatpakref"
+msgstr "súbor je na .flatpakref príliš veľký"
+
+#: pakchan_core/system/flatpak_file.py:75
+msgid "it is not a valid .flatpakref (no [Flatpak Ref] with an application ID)"
+msgstr "nie je to platný súbor .flatpakref (chýba [Flatpak Ref] s ID aplikácie)"
+
+#: pakchan_core/system/flatpak_file.py:92
+msgid "Install only files from a source you trust."
+msgstr "Inštalujte iba súbory zo zdroja, ktorému dôverujete."
+
+#: pakchan_core/system/flatpak_file.py:95
+#, python-brace-format
+msgid "A Flatpak bundle ({size})."
+msgstr "Balík Flatpak typu bundle ({size})."
+
+#: pakchan_core/system/flatpak_file.py:98
+msgid ""
+"Its contents can only be shown by Flatpak while it installs; the log will have the "
+"details. It may fetch the runtime it needs from a remote you already have."
+msgstr ""
+"Jeho obsah dokáže zobraziť iba Flatpak počas inštalácie; podrobnosti nájdete v "
+"zázname. Potrebné prostredie runtime si môže stiahnuť zo vzdialeného repozitára, "
+"ktorý už máte."
+
+#: pakchan_core/system/flatpak_file.py:108
+msgid "runtime"
+msgstr "runtime"
+
+#: pakchan_core/system/flatpak_file.py:116
+#, python-brace-format
+msgid "It is installed from {url}, a remote you already have."
+msgstr "Nainštaluje sa z {url}, čo je vzdialený repozitár, ktorý už máte."
+
+#: pakchan_core/system/flatpak_file.py:118
+#, python-brace-format
+msgid "It is installed from {url}. That remote is added to Flatpak too."
+msgstr "Nainštaluje sa z {url}. Tento vzdialený repozitár sa pridá aj do Flatpak."
+
+#: pakchan_core/system/flatpak_file.py:121
+msgid "This address is not encrypted."
+msgstr "Táto adresa nie je šifrovaná."
+
+#: pakchan_core/system/flatpak_file.py:125
+#, python-brace-format
+msgid ""
+"It may also add this remote for the runtimes it needs:\n"
+"{url}"
+msgstr ""
+"Môže tiež pridať tento vzdialený repozitár pre potrebné prostredia runtime:\n"
+"{url}"
+
+#: pakchan_core/system/local_file.py:37 pakchan_core/ui/apply.py:497
+msgid ""
+"There are updates waiting to be processed. It is recommended that you perform a "
+"full update before installing new packages to avoid a partial system update "
+"(Updates tab → Select all). You can still start the installation right now."
+msgstr ""
+"Aktualizácie čakajú na spracovanie. Pred inštaláciou nových balíkov sa odporúča "
+"vykonať úplnú aktualizáciu, aby ste predišli čiastočnej aktualizácii systému (karta "
+"Aktualizácie → Vybrať všetko). Inštaláciu však môžete spustiť aj teraz."
+
+#: pakchan_core/system/local_file.py:91
+msgid "pacman could not read the file"
+msgstr "pacman nedokázal prečítať súbor"
+
+#: pakchan_core/system/local_file.py:119
+#, python-brace-format
+msgid "Installed now: {version}."
+msgstr "Teraz nainštalované: {version}."
+
+#: pakchan_core/system/local_file.py:122
+#, python-brace-format
+msgid "This replaces the installed version {version} (the file is newer)."
+msgstr "Nahradí sa nainštalovaná verzia {version} (súbor je novší)."
+
+#: pakchan_core/system/local_file.py:128
+#, python-brace-format
+msgid "Downgrade: version {version} is installed, this file is older."
+msgstr ""
+"Návrat na staršiu verziu: je nainštalovaná verzia {version}, tento súbor je starší."
+
+#: pakchan_core/system/local_file.py:134
+#, python-brace-format
+msgid "The same version ({version}) is installed already; it is put in again."
+msgstr "Rovnaká verzia ({version}) je už nainštalovaná; nainštaluje sa znova."
+
+#: pakchan_core/system/local_file.py:140
+#, python-brace-format
+msgid ""
+"Pacman will also install or update these, because the file needs them:\n"
+"{packages}"
+msgstr ""
+"Pacman nainštaluje alebo aktualizuje aj tieto balíky, pretože ich súbor potrebuje:\n"
+"{packages}"
+
+#: pakchan_core/system/local_file.py:145
+msgid "This package has an install script, which runs as root."
+msgstr "Tento balík má inštalačný skript, ktorý sa spúšťa ako root."
+
+#: pakchan_core/system/local_file.py:148
+msgid ""
+"A package file is not checked by the repositories. Install only files from a source "
+"you trust."
+msgstr ""
+"Súbor balíka repozitáre nekontrolujú. Inštalujte iba súbory zo zdroja, ktorému "
+"dôverujete."
+
+#: pakchan_core/system/pkgbuild.py:40 pakchan_core/ui/detail.py:706
+msgid "[… cut: the file is longer than shown here]"
+msgstr "[… skrátené: súbor je dlhší, než je tu zobrazené]"
+
+#: pakchan_core/system/pkgbuild.py:52 pakchan_core/system/pkgbuild.py:163
+#, python-brace-format
+msgid "git clone of {base} failed: {reason}"
+msgstr "git clone pre {base} zlyhal: {reason}"
+
+#: pakchan_core/system/pkgbuild.py:53 pakchan_core/system/pkgbuild.py:164
+msgid "no output"
+msgstr "žiadny výstup"
+
+#: pakchan_core/system/pkgbuild.py:57
+#, python-brace-format
+msgid "the AUR repository {base} has no PKGBUILD"
+msgstr "repozitár AUR {base} neobsahuje PKGBUILD"
+
+#: pakchan_core/system/pkgbuild.py:67
+#, python-brace-format
+msgid ""
+"# ===== {name} (runs as root when the package is installed, updated or removed) "
+"====="
+msgstr ""
+"# ===== {name} (spúšťa sa ako root pri inštalácii, aktualizácii alebo odstránení "
+"balíka) ====="
+
+#: pakchan_core/system/pkgbuild.py:78
+#, python-brace-format
+msgid "# ===== Other files in this package (not shown): {files} ====="
+msgstr "# ===== Ďalšie súbory v tomto balíku (nezobrazené): {files} ====="
+
+#: pakchan_core/system/pkgbuild.py:87 pakchan_core/system/pkgbuild.py:208
+msgid "git is not installed"
+msgstr "git nie je nainštalovaný"
+
+#: pakchan_core/system/pkgbuild.py:89 pakchan_core/system/pkgbuild.py:211
+msgid "unsafe package name"
+msgstr "nebezpečný názov balíka"
+
+#: pakchan_core/system/pkgbuild.py:226
+msgid "the AUR repository has no PKGBUILD"
+msgstr "repozitár AUR neobsahuje PKGBUILD"
+
+#: pakchan_core/system/pkgbuild.py:251
+msgid ""
+"Could not find the version you have installed in the AUR history, so the current "
+"files are shown in full."
+msgstr ""
+"V histórii AUR sa nenašla vaša nainštalovaná verzia, preto sa aktuálne súbory "
+"zobrazujú celé."
+
+#: pakchan_core/system/pkgbuild.py:255
+msgid "New install: the current files are shown in full."
+msgstr "Nová inštalácia: aktuálne súbory sa zobrazujú celé."
+
+#: pakchan_core/system/pkgbuild.py:308
+#, python-brace-format
+msgid "new install {version}"
+msgstr "nová inštalácia {version}"
+
+#: pakchan_core/system/pkgbuild.py:311
+#, python-brace-format
+msgid "Could not check the PKGBUILD: {error}"
+msgstr "PKGBUILD sa nepodarilo skontrolovať: {error}"
+
+#: pakchan_core/system/pkgbuild.py:318
+msgid "Compared with the last PKGBUILD from before the installed version was built."
+msgstr "Porovnané s posledným PKGBUILD spred zostavenia nainštalovanej verzie."
+
+#: pakchan_core/system/pkgbuild.py:323
+msgid "No changes to the PKGBUILD or the install scripts."
+msgstr "Žiadne zmeny v PKGBUILD ani v inštalačných skriptoch."
+
+#: pakchan_core/system/pkgbuild.py:326
+msgid "added"
+msgstr "pridaný"
+
+#: pakchan_core/system/pkgbuild.py:327
+msgid "removed"
+msgstr "odstránený"
+
+#: pakchan_core/system/pkgbuild.py:328
+msgid "shown in full"
+msgstr "zobrazený celý"
+
+#: pakchan_core/system/pkgbuild.py:330
+msgid "changed"
+msgstr "zmenený"
+
+#: pakchan_core/system/pkgbuild.py:333
+#, python-brace-format
+msgid ""
+"── {name}: {title} (runs as root when the package is installed, updated or removed)"
+msgstr ""
+"── {name}: {title} (spúšťa sa ako root pri inštalácii, aktualizácii alebo "
+"odstránení balíka)"
+
+#: pakchan_core/system/pkgbuild.py:337
+#, python-brace-format
+msgid "── {name}: {title}"
+msgstr "── {name}: {title}"
+
+#: pakchan_core/system/pkgbuild.py:356
+#, python-brace-format
+msgid "Other files that changed (not shown): {files}"
+msgstr "Ďalšie zmenené súbory (nezobrazené): {files}"
+
+#: pakchan_core/system/pkgbuild.py:376
+msgid "The security check could not be run."
+msgstr "Bezpečnostnú kontrolu sa nepodarilo spustiť."
+
+#: pakchan_core/system/pkgscan.py:524
+#, python-brace-format
+msgid "'{name}' is an npm package used by the June 2026 AUR malware campaign."
+msgstr ""
+"'{name}' je balík npm, ktorý použila júnová kampaň so škodlivým softvérom v AUR z "
+"roku 2026."
+
+#: pakchan_core/system/pkgscan.py:544
+#, python-brace-format
+msgid ""
+"The command '{name}' is written in a way that hides its name (split quotes, escapes "
+"or variables). Honest packages have no reason to."
+msgstr ""
+"Príkaz '{name}' je zapísaný tak, aby skryl svoj názov (rozdelené úvodzovky, escape "
+"sekvencie alebo premenné). Poctivé balíky na to nemajú dôvod."
+
+#: pakchan_core/system/pkgscan.py:564
+msgid ""
+"A download is piped straight into a shell, so it runs before anyone can read it."
+msgstr ""
+"Sťahovaný obsah sa posiela priamo do shellu, takže sa spustí skôr, než si ho niekto "
+"môže prečítať."
+
+#: pakchan_core/system/pkgscan.py:573
+msgid "Decoded data is piped into a shell: what it runs cannot be reviewed."
+msgstr "Dekódované údaje sa posielajú do shellu: čo sa spustí, sa nedá skontrolovať."
+
+#: pakchan_core/system/pkgscan.py:583
+msgid ""
+"A download is run through a shell with process substitution, so it runs before "
+"anyone can read it."
+msgstr ""
+"Sťahovaný obsah sa spúšťa cez shell pomocou substitúcie procesov, takže sa spustí "
+"skôr, než si ho niekto môže prečítať."
+
+#: pakchan_core/system/pkgscan.py:593
+#, python-brace-format
+msgid "A download is written straight to {path}, outside the package folder."
+msgstr "Stiahnutý súbor sa zapisuje priamo do {path}, mimo priečinka balíka."
+
+#: pakchan_core/system/pkgscan.py:602
+#, python-brace-format
+msgid ""
+"'{name}' downloads something while the package is built or installed. Sources "
+"belong in source=() so makepkg can check them."
+msgstr ""
+"'{name}' niečo sťahuje počas zostavovania alebo inštalácie balíka. Zdroje patria do "
+"source=(), aby ich makepkg mohol overiť."
+
+#: pakchan_core/system/pkgscan.py:613
+#, python-brace-format
+msgid ""
+"'{name}' fetches {packages} from the internet when the package is installed, as "
+"root. Normal packages install what is in source=()."
+msgstr ""
+"'{name}' sťahuje {packages} z internetu pri inštalácii balíka, ako root. Bežné "
+"balíky inštalujú to, čo je v source=()."
+
+#: pakchan_core/system/pkgscan.py:618
+#, python-brace-format
+msgid ""
+"'{name}' fetches {packages} from the internet while building. Normal packages "
+"install what is in source=()."
+msgstr ""
+"'{name}' sťahuje {packages} z internetu počas zostavovania. Bežné balíky inštalujú "
+"to, čo je v source=()."
+
+#: pakchan_core/system/pkgscan.py:624
+msgid "The install script sets a user's password."
+msgstr "Inštalačný skript nastavuje heslo používateľa."
+
+#: pakchan_core/system/pkgscan.py:631
+msgid "The install script puts a user into an administrator group."
+msgstr "Inštalačný skript pridáva používateľa do skupiny správcov."
+
+#: pakchan_core/system/pkgscan.py:644
+msgid ""
+"The install script runs pacman to install or remove packages. Real scriptlets do "
+"not do that."
+msgstr ""
+"Inštalačný skript spúšťa pacman na inštaláciu alebo odstránenie balíkov. Skutočné "
+"skripty balíkov to nerobia."
+
+#: pakchan_core/system/pkgscan.py:670
+#, python-brace-format
+msgid ""
+"'{name}' runs inside the build: makepkg runs it as you, so it changes your real "
+"system instead of the package folder."
+msgstr ""
+"'{name}' sa spúšťa počas zostavovania: makepkg ho spustí ako vy, takže mení váš "
+"skutočný systém namiesto priečinka balíka."
+
+#: pakchan_core/system/pkgscan.py:678
+#, python-brace-format
+msgid "'{name}' at the top of the PKGBUILD runs whenever it is read."
+msgstr "'{name}' na začiatku PKGBUILD sa spustí pri každom jeho načítaní."
+
+#: pakchan_core/system/pkgscan.py:695
+msgid "A download is passed to eval or sh -c, so it runs before anyone can read it."
+msgstr ""
+"Sťahovaný obsah sa odovzdáva do eval alebo sh -c, takže sa spustí skôr, než si ho "
+"niekto môže prečítať."
+
+#: pakchan_core/system/pkgscan.py:704
+msgid "Decoded data is passed to eval or sh -c: what it runs cannot be reviewed."
+msgstr ""
+"Dekódované údaje sa odovzdávajú do eval alebo sh -c: čo sa spustí, sa nedá "
+"skontrolovať."
+
+#: pakchan_core/system/pkgscan.py:714
+msgid ""
+"eval or sh -c runs a variable whose text was written in hex or octal escapes, so it "
+"cannot be read."
+msgstr ""
+"eval alebo sh -c spúšťa premennú, ktorej text je zapísaný hexadecimálnymi alebo "
+"osmičkovými escape sekvenciami, takže sa nedá prečítať."
+
+#: pakchan_core/system/pkgscan.py:730
+msgid ""
+"The line has invisible or direction-changing characters that can hide what it does."
+msgstr ""
+"Riadok obsahuje neviditeľné znaky alebo znaky meniace smer textu, ktoré môžu skryť, "
+"čo robí."
+
+#: pakchan_core/system/pkgscan.py:738
+msgid ""
+"The line reaches out through Tor or to a .onion address. AUR malware used this for "
+"its command server."
+msgstr ""
+"Riadok sa pripája cez Tor alebo na adresu .onion. Škodlivý softvér v AUR to "
+"používal pre svoj riadiaci server."
+
+#: pakchan_core/system/pkgscan.py:747
+msgid ""
+"The line talks to the AUR over SSH, which is how one AUR package spread itself into "
+"others."
+msgstr ""
+"Riadok komunikuje s AUR cez SSH, čím sa jeden balík v AUR rozšíril do ďalších."
+
+#: pakchan_core/system/pkgscan.py:757
+#, python-brace-format
+msgid ""
+"The host '{host}' has non-ASCII characters: it can look like a trusted site but be "
+"a different one."
+msgstr ""
+"Hostiteľ '{host}' obsahuje znaky mimo ASCII: môže vyzerať ako dôveryhodná stránka, "
+"ale byť iná."
+
+#: pakchan_core/system/pkgscan.py:767
+msgid "The install script opens SSH to password or root login."
+msgstr "Inštalačný skript otvára SSH pre prihlásenie heslom alebo ako root."
+
+#: pakchan_core/system/pkgscan.py:773
+msgid "The install script writes a systemd unit by itself."
+msgstr "Inštalačný skript si sám zapisuje jednotku systemd."
+
+#: pakchan_core/system/pkgscan.py:874
+msgid "This update adds an install script, which runs as root."
+msgstr "Táto aktualizácia pridáva inštalačný skript, ktorý sa spúšťa ako root."
+
+#: pakchan_core/system/pkgscan.py:885
+#, python-brace-format
+msgid "The package now downloads from {host}, which it did not before."
+msgstr "Balík teraz sťahuje z {host}, čo predtým nerobil."
+
+#: pakchan_core/system/pkgscan.py:900
+msgid "A checksum was turned into SKIP, so makepkg no longer checks that download."
+msgstr ""
+"Kontrolný súčet bol zmenený na SKIP, takže makepkg toto sťahovanie už nekontroluje."
+
+#: pakchan_core/system/pkgscan.py:922
+msgid "No suspicious patterns found. This is a pattern check, not a guarantee."
+msgstr "Nenašli sa žiadne podozrivé vzory. Ide o kontrolu vzorov, nie o záruku."
+
+#: pakchan_core/system/pkgscan.py:928
+msgid "Looks dangerous"
+msgstr "Vyzerá nebezpečne"
+
+#: pakchan_core/system/pkgscan.py:929
+msgid "Worth a look"
+msgstr "Stojí za pozretie"
+
+#: pakchan_core/system/updates.py:173 pakchan_core/system/updates.py:180
+#, python-brace-format
+msgid "{who} needs {dependency}"
+msgstr "{who} potrebuje {dependency}"
+
+#: pakchan_core/system/updates.py:175
+#, python-brace-format
+msgid "something installed needs {dependency}"
+msgstr "niečo nainštalované potrebuje {dependency}"
+
+#: pakchan_core/system/updates.py:224
+msgid "pacman cannot resolve the dependencies"
+msgstr "pacman nedokáže vyriešiť závislosti"
+
+#: pakchan_core/system/updates.py:257
+msgid "other installed packages still need them"
+msgstr "iné nainštalované balíky ich stále potrebujú"
+
+#: pakchan_core/system/updates.py:284
+#, python-brace-format
+msgid "{name} {version} (new)"
+msgstr "{name} {version} (nový)"
+
+#: pakchan_core/system/updates.py:288
+#, python-brace-format
+msgid "{text} — needed by {who}: {requirement}"
+msgstr "{text} — potrebuje {who}: {requirement}"
+
+#: pakchan_core/system/updates.py:292
+#, python-brace-format
+msgid "{text} — needed by {who}"
+msgstr "{text} — potrebuje {who}"
+
+#: pakchan_core/ui/apply.py:77
+#, python-brace-format
+msgid "{names}, and {n} more"
+msgstr "{names} a {n} ďalších"
+
+#: pakchan_core/ui/apply.py:84
+#, python-brace-format
+msgid "Removing {n} package(s)…"
+msgid_plural "Removing {n} package(s)…"
+msgstr[0] "Odstraňovanie balíkov: {n}…"
+msgstr[1] "Odstraňovanie balíkov: {n}…"
+msgstr[2] "Odstraňovanie balíkov: {n}…"
+
+#: pakchan_core/ui/apply.py:85
+#, python-brace-format
+msgid "Updating {n} package(s)…"
+msgid_plural "Updating {n} package(s)…"
+msgstr[0] "Aktualizácia balíkov: {n}…"
+msgstr[1] "Aktualizácia balíkov: {n}…"
+msgstr[2] "Aktualizácia balíkov: {n}…"
+
+#: pakchan_core/ui/apply.py:87
+#, python-brace-format
+msgid "Installing {n} package(s)…"
+msgid_plural "Installing {n} package(s)…"
+msgstr[0] "Inštalácia balíkov: {n}…"
+msgstr[1] "Inštalácia balíkov: {n}…"
+msgstr[2] "Inštalácia balíkov: {n}…"
+
+#: pakchan_core/ui/apply.py:89
+#, python-brace-format
+msgid "Marking {n} package(s)…"
+msgid_plural "Marking {n} package(s)…"
+msgstr[0] "Označovanie balíkov: {n}…"
+msgstr[1] "Označovanie balíkov: {n}…"
+msgstr[2] "Označovanie balíkov: {n}…"
+
+#: pakchan_core/ui/apply.py:131
+#, python-brace-format
+msgid "Skipped a package with an unsafe name: {name}"
+msgstr "Preskočený balík s nebezpečným názvom: {name}"
+
+#: pakchan_core/ui/apply.py:139
+#, python-brace-format
+msgid "Action failed: {detail}"
+msgstr "Akcia zlyhala: {detail}"
+
+#: pakchan_core/ui/apply.py:140
+#, python-brace-format
+msgid "Action failed (exit code {status})"
+msgstr "Akcia zlyhala (návratový kód {status})"
+
+#: pakchan_core/ui/apply.py:145
+msgid "The change was not made."
+msgstr "Zmena sa neuskutočnila."
+
+#: pakchan_core/ui/apply.py:149 pakchan_core/ui/apply.py:1098
+#: pakchan_core/ui/apply.py:1116 pakchan_core/ui/system_actions.py:60
+msgid "View log"
+msgstr "Zobraziť záznam"
+
+#: pakchan_core/ui/apply.py:158
+#, python-brace-format
+msgid "{name} is now marked as a dependency."
+msgstr "{name} je teraz označený ako závislosť."
+
+#: pakchan_core/ui/apply.py:160
+#, python-brace-format
+msgid "{name} is now marked as explicitly installed."
+msgstr "{name} je teraz označený ako explicitne nainštalovaný."
+
+#: pakchan_core/ui/apply.py:185
+msgid "Updating…"
+msgstr "Aktualizuje sa…"
+
+#: pakchan_core/ui/apply.py:193 pakchan_core/ui/apply.py:240
+#: pakchan_core/ui/apply.py:247
+msgid "Show details"
+msgstr "Zobraziť podrobnosti"
+
+#: pakchan_core/ui/apply.py:198
+msgid "Hide panel"
+msgstr "Skryť panel"
+
+#: pakchan_core/ui/apply.py:247 pakchan_core/ui/apply.py:1064
+msgid "Hide details"
+msgstr "Skryť podrobnosti"
+
+#: pakchan_core/ui/apply.py:261
+msgid "AUR helper required"
+msgstr "Vyžaduje sa pomocník pre AUR"
+
+#: pakchan_core/ui/apply.py:263
+#, python-brace-format
+msgid ""
+"Installing or updating {names} from the AUR needs a helper like yay or paru, which "
+"isn't installed. Install one first, then try again."
+msgstr ""
+"Inštalácia alebo aktualizácia {names} z AUR vyžaduje pomocníka ako yay alebo paru, "
+"ktorý nie je nainštalovaný. Najprv ho nainštalujte a potom to skúste znova."
+
+#: pakchan_core/ui/apply.py:268 pakchan_core/ui/apply.py:291
+#: pakchan_core/ui/apply.py:332 pakchan_core/ui/apply.py:346
+#: pakchan_core/ui/system_actions.py:50
+msgid "OK"
+msgstr "OK"
+
+#: pakchan_core/ui/apply.py:276
+#, python-brace-format
+msgid "• {package} conflicts with {other}"
+msgstr "• {package} je v konflikte s {other}"
+
+#: pakchan_core/ui/apply.py:280 pakchan_core/util.py:26
+#, python-brace-format
+msgid "…and {n} more"
+msgstr "…a {n} ďalších"
+
+#: pakchan_core/ui/apply.py:282
+msgid "Conflicting packages selected"
+msgstr "Vybrané balíky sú v konflikte"
+
+#: pakchan_core/ui/apply.py:284
+#, python-brace-format
+msgid ""
+"{lines}\n"
+"\n"
+"Installing these while the conflicting package stays installed can leave pacman/the "
+"AUR helper stuck trying to resolve it. Either uncheck the install, or also check "
+"the conflicting package so it's removed as part of the same batch."
+msgstr ""
+"{lines}\n"
+"\n"
+"Inštalácia týchto balíkov, kým ostane nainštalovaný konfliktný balík, môže pacman "
+"alebo pomocníka pre AUR zaseknúť pri riešení konfliktu. Zrušte výber inštalácie, "
+"alebo vyberte aj konfliktný balík, aby sa odstránil v tej istej dávke."
+
+#: pakchan_core/ui/apply.py:325
+msgid "Cannot uninstall"
+msgstr "Nedá sa odinštalovať"
+
+#: pakchan_core/ui/apply.py:327
+#, python-brace-format
+msgid ""
+"Other packages still need what you are removing:\n"
+"{packages}\n"
+"\n"
+"Also select the packages that need it, or uncheck this one."
+msgstr ""
+"Iné balíky stále potrebujú to, čo odstraňujete:\n"
+"{packages}\n"
+"\n"
+"Vyberte aj balíky, ktoré to potrebujú, alebo zrušte výber tohto balíka."
+
+#: pakchan_core/ui/apply.py:338
+msgid "Cannot install or update these packages"
+msgstr "Tieto balíky sa nedajú nainštalovať ani aktualizovať"
+
+#: pakchan_core/ui/apply.py:340
+#, python-brace-format
+msgid ""
+"Pacman refuses this selection:\n"
+"{problems}\n"
+"\n"
+"Also select the packages that need them (Updates tab → Select all), or uncheck this "
+"one."
+msgstr ""
+"Pacman tento výber odmieta:\n"
+"{problems}\n"
+"\n"
+"Vyberte aj balíky, ktoré ich potrebujú (karta Aktualizácie → Vybrať všetko), alebo "
+"zrušte výber tohto balíka."
+
+#: pakchan_core/ui/apply.py:385
+msgid ""
+"A dependency can be met by several packages. Pacman's own choice is selected; pick "
+"another one if you prefer it."
+msgstr ""
+"Závislosť môže splniť viac balíkov. Vybraná je voľba samotného pacmana; ak "
+"uprednostňujete iný balík, vyberte ho."
+
+#: pakchan_core/ui/apply.py:399
+#, python-brace-format
+msgid "needed by {package}"
+msgstr "potrebuje {package}"
+
+#: pakchan_core/ui/apply.py:413
+#, python-brace-format
+msgid "…and {n} more, which use pacman's choice."
+msgid_plural "…and {n} more, which use pacman's choice."
+msgstr[0] "…a {n} ďalší používa voľbu pacmana."
+msgstr[1] "…a {n} ďalšie používajú voľbu pacmana."
+msgstr[2] "…a {n} ďalších používa voľbu pacmana."
+
+#: pakchan_core/ui/apply.py:447
+msgid "Uninstall selected packages?"
+msgstr "Odinštalovať vybrané balíky?"
+
+#: pakchan_core/ui/apply.py:447
+msgid "Uninstall"
+msgstr "Odinštalovať"
+
+#: pakchan_core/ui/apply.py:450
+#, python-brace-format
+msgid "Remove {names} and its unused dependencies."
+msgid_plural "Remove {names} and their unused dependencies."
+msgstr[0] "Odstráni sa {names} a jeho nepoužívané závislosti."
+msgstr[1] "Odstránia sa {names} a ich nepoužívané závislosti."
+msgstr[2] "Odstránia sa {names} a ich nepoužívané závislosti."
+
+#: pakchan_core/ui/apply.py:455
+#, python-brace-format
+msgid ""
+"Remove {names} and these unused dependencies:\n"
+"{dependencies}"
+msgstr ""
+"Odstránia sa {names} a tieto nepoužívané závislosti:\n"
+"{dependencies}"
+
+#: pakchan_core/ui/apply.py:459
+#, python-brace-format
+msgid "Remove {names}."
+msgstr "Odstránia sa {names}."
+
+#: pakchan_core/ui/apply.py:461
+msgid "Apply selected changes?"
+msgstr "Použiť vybrané zmeny?"
+
+#: pakchan_core/ui/apply.py:461
+msgid "Apply"
+msgstr "Použiť"
+
+#: pakchan_core/ui/apply.py:464
+#, python-brace-format
+msgid "Apply {n} package(s), including {removals} removal(s)."
+msgid_plural "Apply {n} package(s), including {removals} removal(s)."
+msgstr[0] "Použiť zmeny pre balíky: {n}, z toho odstránení: {removals}."
+msgstr[1] "Použiť zmeny pre balíky: {n}, z toho odstránení: {removals}."
+msgstr[2] "Použiť zmeny pre balíky: {n}, z toho odstránení: {removals}."
+
+#: pakchan_core/ui/apply.py:470
+#, python-brace-format
+msgid "Apply {n} package(s)."
+msgid_plural "Apply {n} package(s)."
+msgstr[0] "Použiť zmeny pre balíky: {n}."
+msgstr[1] "Použiť zmeny pre balíky: {n}."
+msgstr[2] "Použiť zmeny pre balíky: {n}."
+
+#: pakchan_core/ui/apply.py:473
+msgid "Install selected packages?"
+msgstr "Nainštalovať vybrané balíky?"
+
+#: pakchan_core/ui/apply.py:473 pakchan_core/ui/detail.py:287
+#: pakchan_core/ui/system_actions.py:217 pakchan_core/ui/system_actions.py:303
+msgid "Install"
+msgstr "Nainštalovať"
+
+#: pakchan_core/ui/apply.py:475
+#, python-brace-format
+msgid "Install {n} package(s)."
+msgid_plural "Install {n} package(s)."
+msgstr[0] "Nainštaluje sa balíkov: {n}."
+msgstr[1] "Nainštaluje sa balíkov: {n}."
+msgstr[2] "Nainštaluje sa balíkov: {n}."
+
+#: pakchan_core/ui/apply.py:478
+msgid "Update selected packages?"
+msgstr "Aktualizovať vybrané balíky?"
+
+#: pakchan_core/ui/apply.py:478
+msgid "Update"
+msgstr "Aktualizovať"
+
+#: pakchan_core/ui/apply.py:479
+#, python-brace-format
+msgid "Update {n} package(s)."
+msgid_plural "Update {n} package(s)."
+msgstr[0] "Aktualizuje sa balíkov: {n}."
+msgstr[1] "Aktualizuje sa balíkov: {n}."
+msgstr[2] "Aktualizuje sa balíkov: {n}."
+
+#: pakchan_core/ui/apply.py:483
+#, python-brace-format
+msgid ""
+"These unused dependencies will be removed too:\n"
+"{dependencies}"
+msgstr ""
+"Odstránia sa aj tieto nepoužívané závislosti:\n"
+"{dependencies}"
+
+#: pakchan_core/ui/apply.py:488
+#, python-brace-format
+msgid ""
+"Pacman will also install or update these, because the selection needs them:\n"
+"{packages}"
+msgstr ""
+"Pacman nainštaluje alebo aktualizuje aj tieto balíky, pretože ich výber potrebuje:\n"
+"{packages}"
+
+#: pakchan_core/ui/apply.py:503 pakchan_core/ui/apply.py:681
+#: pakchan_core/ui/apply.py:776 pakchan_core/ui/askpass_gtk.py:129
+#: pakchan_core/ui/system_actions.py:216 pakchan_core/ui/system_actions.py:297
+#: pakchan_core/ui/system_actions.py:350
+msgid "Cancel"
+msgstr "Zrušiť"
+
+#: pakchan_core/ui/apply.py:549
+msgid "Checking PKGBUILD changes…"
+msgstr "Kontrolujú sa zmeny v PKGBUILD…"
+
+#: pakchan_core/ui/apply.py:591
+msgid "No PKGBUILD changes since the installed versions."
+msgstr "Od nainštalovaných verzií nenastali žiadne zmeny v PKGBUILD."
+
+#: pakchan_core/ui/apply.py:604
+#, python-brace-format
+msgid "Checked the PKGBUILD of {names}: no suspicious patterns found."
+msgstr "PKGBUILD pre {names} skontrolovaný: nenašli sa žiadne podozrivé vzory."
+
+#: pakchan_core/ui/apply.py:641 pakchan_core/ui/preferences.py:206
+msgid "Review PKGBUILD before installing"
+msgstr "Skontrolovať PKGBUILD pred inštaláciou"
+
+#: pakchan_core/ui/apply.py:641
+msgid "Review PKGBUILD changes"
+msgstr "Skontrolovať zmeny v PKGBUILD"
+
+#: pakchan_core/ui/apply.py:683
+msgid "Install anyway"
+msgstr "Napriek tomu nainštalovať"
+
+#: pakchan_core/ui/apply.py:685
+msgid "Continue install"
+msgstr "Pokračovať v inštalácii"
+
+#: pakchan_core/ui/apply.py:685
+msgid "Continue update"
+msgstr "Pokračovať v aktualizácii"
+
+#: pakchan_core/ui/apply.py:700
+#, python-brace-format
+msgid "{n} AUR package to review — something looks dangerous"
+msgid_plural "{n} AUR packages to review — something looks dangerous"
+msgstr[0] "{n} balík z AUR na kontrolu — niečo vyzerá nebezpečne"
+msgstr[1] "{n} balíky z AUR na kontrolu — niečo vyzerá nebezpečne"
+msgstr[2] "{n} balíkov z AUR na kontrolu — niečo vyzerá nebezpečne"
+
+#: pakchan_core/ui/apply.py:706
+#, python-brace-format
+msgid "{n} AUR package to review"
+msgid_plural "{n} AUR packages to review"
+msgstr[0] "{n} balík z AUR na kontrolu"
+msgstr[1] "{n} balíky z AUR na kontrolu"
+msgstr[2] "{n} balíkov z AUR na kontrolu"
+
+#: pakchan_core/ui/apply.py:743
+#, python-brace-format
+msgid "Skipped {n} package(s) with unsafe names: {names}"
+msgid_plural "Skipped {n} package(s) with unsafe names: {names}"
+msgstr[0] "Preskočené balíky s nebezpečnými názvami ({n}): {names}"
+msgstr[1] "Preskočené balíky s nebezpečnými názvami ({n}): {names}"
+msgstr[2] "Preskočené balíky s nebezpečnými názvami ({n}): {names}"
+
+#: pakchan_core/ui/apply.py:771
+msgid "Where should the app be installed?"
+msgstr "Kam sa má aplikácia nainštalovať?"
+
+#: pakchan_core/ui/apply.py:773
+#, python-brace-format
+msgid "{remotes} is set up both for all users (system) and for you only (user)."
+msgstr ""
+"{remotes} je nastavený pre všetkých používateľov (systém) aj iba pre vás "
+"(používateľ)."
+
+#: pakchan_core/ui/apply.py:777 pakchan_core/ui/system_actions.py:307
+msgid "Only for me"
+msgstr "Iba pre mňa"
+
+#: pakchan_core/ui/apply.py:778 pakchan_core/ui/system_actions.py:308
+msgid "For all users"
+msgstr "Pre všetkých používateľov"
+
+#: pakchan_core/ui/apply.py:780
+msgid "Remember my choice"
+msgstr "Zapamätať si moju voľbu"
+
+#: pakchan_core/ui/apply.py:850
+msgid "Pakchan is installing, updating or removing packages"
+msgstr "Pakchan inštaluje, aktualizuje alebo odstraňuje balíky"
+
+#: pakchan_core/ui/apply.py:864
+msgid "Packages are still being changed"
+msgstr "Balíky sa stále menia"
+
+#: pakchan_core/ui/apply.py:866
+msgid ""
+"Pakchan is installing, updating or removing packages. Quitting now can leave them "
+"half-installed and the package database inconsistent. Please wait until it has "
+"finished."
+msgstr ""
+"Pakchan inštaluje, aktualizuje alebo odstraňuje balíky. Ukončenie teraz môže "
+"zanechať balíky len sčasti nainštalované a databázu balíkov nekonzistentnú. "
+"Počkajte, prosím, kým sa to dokončí."
+
+#: pakchan_core/ui/apply.py:871
+msgid "Keep Waiting"
+msgstr "Ďalej čakať"
+
+#: pakchan_core/ui/apply.py:872
+msgid "Quit Anyway"
+msgstr "Napriek tomu ukončiť"
+
+#: pakchan_core/ui/apply.py:888 pakchan_core/ui/system_actions.py:44
+msgid "Another action is still running."
+msgstr "Iná akcia ešte beží."
+
+#: pakchan_core/ui/apply.py:950 pakchan_core/ui/apply.py:1004
+#, python-brace-format
+msgid "Failed to start update: {error}"
+msgstr "Aktualizáciu sa nepodarilo spustiť: {error}"
+
+#: pakchan_core/ui/apply.py:1081
+msgid "Update finished — refreshing package list…"
+msgstr "Aktualizácia dokončená — obnovuje sa zoznam balíkov…"
+
+#: pakchan_core/ui/apply.py:1083
+#, python-brace-format
+msgid ""
+"Update process exited with an error (code {status}) — refreshing package list "
+"anyway…"
+msgstr ""
+"Proces aktualizácie skončil chybou (kód {status}) — zoznam balíkov sa napriek tomu "
+"obnovuje…"
+
+#: pakchan_core/ui/apply.py:1108
+msgid ""
+"Updates are waiting for your system, and the package you chose probably needs newer "
+"packages than your system has. Installing it on its own would leave the system "
+"partly upgraded, so it was refused. Update the system first, then try again."
+msgstr ""
+"Pre váš systém čakajú aktualizácie a vami vybraný balík pravdepodobne potrebuje "
+"novšie balíky, než aké systém má. Inštalácia samotného balíka by systém nechala "
+"čiastočne aktualizovaný, preto bola odmietnutá. Najprv aktualizujte systém a potom "
+"to skúste znova."
+
+#: pakchan_core/ui/apply.py:1113
+#, python-brace-format
+msgid "Last message: {detail}"
+msgstr "Posledná správa: {detail}"
+
+#: pakchan_core/ui/apply.py:1114
+msgid "The installation failed"
+msgstr "Inštalácia zlyhala"
+
+#: pakchan_core/ui/apply.py:1115
+msgid "Close"
+msgstr "Zavrieť"
+
+#: pakchan_core/ui/apply.py:1117 pakchan_core/ui/loading.py:192
+msgid "Show updates"
+msgstr "Zobraziť aktualizácie"
+
+#: pakchan_core/ui/askpass_gtk.py:72 pakchan_core/ui/askpass_gtk.py:83
+msgid "Authentication Required"
+msgstr "Vyžaduje sa overenie"
+
+#: pakchan_core/ui/askpass_gtk.py:88
+msgid "Authentication is needed to change packages on this system."
+msgstr "Na zmenu balíkov v tomto systéme je potrebné overenie."
+
+#: pakchan_core/ui/askpass_gtk.py:120
+msgid "Password"
+msgstr "Heslo"
+
+#: pakchan_core/ui/askpass_gtk.py:133
+msgid "Authenticate"
+msgstr "Overiť"
+
+#: pakchan_core/ui/detail.py:69 pakchan_core/ui/detail.py:133
+msgid "Select a package"
+msgstr "Vyberte balík"
+
+#: pakchan_core/ui/detail.py:77 pakchan_core/ui/detail.py:134
+msgid "Click a package to view details."
+msgstr "Kliknutím na balík zobrazíte podrobnosti."
+
+#: pakchan_core/ui/detail.py:93
+msgid "Changelog"
+msgstr "Zoznam zmien"
+
+#: pakchan_core/ui/detail.py:94
+msgid "Info"
+msgstr "Informácie"
+
+#: pakchan_core/ui/detail.py:95
+msgid "Files"
+msgstr "Súbory"
+
+#: pakchan_core/ui/detail.py:171
+msgid "none"
+msgstr "žiadne"
+
+#: pakchan_core/ui/detail.py:173 pakchan_core/ui/loading.py:43
+#, python-brace-format
+msgid "{n} package"
+msgid_plural "{n} packages"
+msgstr[0] "{n} balík"
+msgstr[1] "{n} balíky"
+msgstr[2] "{n} balíkov"
+
+#: pakchan_core/ui/detail.py:222
+msgid "Source"
+msgstr "Zdroj"
+
+#: pakchan_core/ui/detail.py:225
+msgid "Application ID"
+msgstr "ID aplikácie"
+
+#: pakchan_core/ui/detail.py:225
+msgid "Package name"
+msgstr "Názov balíka"
+
+#: pakchan_core/ui/detail.py:228
+msgctxt "package info"
+msgid "Installed"
+msgstr "Nainštalované"
+
+#: pakchan_core/ui/detail.py:230
+msgid "Update to"
+msgstr "Aktualizovať na"
+
+#: pakchan_core/ui/detail.py:232
+msgid "On disk"
+msgstr "Na disku"
+
+#: pakchan_core/ui/detail.py:235
+msgid "Install date"
+msgstr "Dátum inštalácie"
+
+#: pakchan_core/ui/detail.py:239
+msgid "Available"
+msgstr "Dostupné"
+
+#: pakchan_core/ui/detail.py:242
+msgid "Install reason"
+msgstr "Dôvod inštalácie"
+
+#: pakchan_core/ui/detail.py:243
+msgid "Installed as a dependency"
+msgstr "Nainštalované ako závislosť"
+
+#: pakchan_core/ui/detail.py:243
+msgid "Explicitly installed"
+msgstr "Explicitne nainštalované"
+
+#: pakchan_core/ui/detail.py:246
+msgid "License"
+msgstr "Licencia"
+
+#: pakchan_core/ui/detail.py:248
+msgid "URL"
+msgstr "URL"
+
+#: pakchan_core/ui/detail.py:250
+msgid "Depends"
+msgstr "Závisí od"
+
+#: pakchan_core/ui/detail.py:252
+msgid "Optional deps"
+msgstr "Voliteľné závislosti"
+
+#: pakchan_core/ui/detail.py:254
+msgid "Required by"
+msgstr "Vyžadované balíkmi"
+
+#: pakchan_core/ui/detail.py:256
+msgid "Optional for"
+msgstr "Voliteľné pre"
+
+#: pakchan_core/ui/detail.py:258
+msgid "Provides"
+msgstr "Poskytuje"
+
+#: pakchan_core/ui/detail.py:260
+msgid "Conflicts with"
+msgstr "V konflikte s"
+
+#: pakchan_core/ui/detail.py:262
+msgid "Replaces"
+msgstr "Nahrádza"
+
+#: pakchan_core/ui/detail.py:265
+msgid "ⓘ Nothing needs this package any more. It is listed under Orphans."
+msgstr "ⓘ Tento balík už nič nepotrebuje. Nájdete ho medzi osirelými."
+
+#: pakchan_core/ui/detail.py:275
+msgid "Mark as explicitly installed"
+msgstr "Označiť ako explicitne nainštalovaný"
+
+#: pakchan_core/ui/detail.py:275
+msgid "Mark as a dependency"
+msgstr "Označiť ako závislosť"
+
+#: pakchan_core/ui/detail.py:280
+msgid "Keeps the package when unused dependencies are cleaned up"
+msgstr "Balík sa zachová pri čistení nepoužívaných závislostí"
+
+#: pakchan_core/ui/detail.py:282
+msgid "Lets it be listed as an orphan once nothing needs it"
+msgstr "Umožní zaradiť ho medzi osirelé, keď ho už nič nepotrebuje"
+
+#: pakchan_core/ui/detail.py:305
+#, python-brace-format
+msgid ""
+"⚠ {where}'s request limit is reached, so this lookup was cut short. It resets in "
+"about {mins} min."
+msgstr ""
+"⚠ Limit požiadaviek pre {where} bol dosiahnutý, preto bolo toto vyhľadávanie "
+"skrátené. Obnoví sa približne o {mins} min."
+
+#: pakchan_core/ui/detail.py:310
+#, python-brace-format
+msgid ""
+"⚠ {where}'s request limit was reached earlier, so this lookup was cut short. Press "
+"Refresh to try again."
+msgstr ""
+"⚠ Limit požiadaviek pre {where} bol dosiahnutý skôr, preto bolo toto vyhľadávanie "
+"skrátené. Skúste to znova stlačením tlačidla Obnoviť."
+
+#: pakchan_core/ui/detail.py:314
+msgid "A free GitHub token (Preferences → GitHub) raises the limit."
+msgstr "Bezplatný GitHub token (Nastavenia → GitHub) zvýši limit."
+
+#: pakchan_core/ui/detail.py:328
+msgid "↻ Refresh"
+msgstr "↻ Obnoviť"
+
+#: pakchan_core/ui/detail.py:334 pakchan_core/ui/preferences.py:228 pakchan.py:347
+msgid "Submit changelog source"
+msgstr "Odoslať zdroj zoznamu zmien"
+
+#: pakchan_core/ui/detail.py:336
+msgid "Tell Pakchan where this package's changelog is"
+msgstr "Povedzte Pakchanu, kde je zoznam zmien tohto balíka"
+
+#: pakchan_core/ui/detail.py:350
+msgid "Fetching changelog…"
+msgstr "Sťahuje sa zoznam zmien…"
+
+#: pakchan_core/ui/detail.py:365 pakchan_core/ui/detail.py:669
+msgid "Retry"
+msgstr "Skúsiť znova"
+
+#: pakchan_core/ui/detail.py:378
+#, python-brace-format
+msgid "See {link} for details."
+msgstr "Podrobnosti nájdete na {link}."
+
+#: pakchan_core/ui/detail.py:412 pakchan_core/ui/detail.py:418
+#, python-brace-format
+msgid "Source: {description}"
+msgstr "Zdroj: {description}"
+
+#: pakchan_core/ui/detail.py:431
+#, python-brace-format
+msgid "Please check manually at: {link}"
+msgstr "Skontrolujte ručne na: {link}"
+
+#: pakchan_core/ui/detail.py:449
+#, python-brace-format
+msgid "⚠ Cached data may be outdated (>{days} day)"
+msgid_plural "⚠ Cached data may be outdated (>{days} days)"
+msgstr[0] "⚠ Údaje z vyrovnávacej pamäte môžu byť zastarané (>{days} deň)"
+msgstr[1] "⚠ Údaje z vyrovnávacej pamäte môžu byť zastarané (>{days} dni)"
+msgstr[2] "⚠ Údaje z vyrovnávacej pamäte môžu byť zastarané (>{days} dní)"
+
+#: pakchan_core/ui/detail.py:461
+msgid "⚠ This may not be the changelog for the current version"
+msgstr "⚠ Toto nemusí byť zoznam zmien pre aktuálnu verziu"
+
+#: pakchan_core/ui/detail.py:471
+msgid ""
+"ℹ Exact update version not listed below — check the source link above for details"
+msgstr ""
+"ℹ Presná verzia aktualizácie nie je nižšie uvedená — podrobnosti nájdete v odkaze "
+"na zdroj vyššie"
+
+#: pakchan_core/ui/detail.py:528
+msgid "Debug: resolution steps"
+msgstr "Ladenie: kroky vyhľadávania"
+
+#: pakchan_core/ui/detail.py:541
+msgid "Copy trace"
+msgstr "Kopírovať kroky"
+
+#: pakchan_core/ui/detail.py:553
+msgid "Debug trace copied to clipboard."
+msgstr "Ladiaca stopa bola skopírovaná do schránky."
+
+#: pakchan_core/ui/detail.py:564
+msgid "Not installed — nothing to list yet."
+msgstr "Nie je nainštalované — zatiaľ nie je čo zobraziť."
+
+#: pakchan_core/ui/detail.py:577
+msgid "Reading file list…"
+msgstr "Číta sa zoznam súborov…"
+
+#: pakchan_core/ui/detail.py:622 pakchan_core/ui/detail.py:769
+msgid "File list not available."
+msgstr "Zoznam súborov nie je k dispozícii."
+
+#: pakchan_core/ui/detail.py:648
+msgid "Downloading PKGBUILD…"
+msgstr "Sťahuje sa PKGBUILD…"
+
+#: pakchan_core/ui/detail.py:661
+msgid "Could not get the PKGBUILD from the AUR."
+msgstr "PKGBUILD sa z AUR nepodarilo získať."
+
+#: pakchan_core/ui/detail.py:683
+msgid "View all files of this package"
+msgstr "Zobraziť všetky súbory tohto balíka"
+
+#: pakchan_core/ui/detail.py:688
+#, python-brace-format
+msgid ""
+"AUR packages are not vetted. Read this script before installing: it runs on your "
+"machine during the build, and any install scripts run as root. {link}"
+msgstr ""
+"Balíky z AUR nie sú preverené. Pred inštaláciou si prečítajte tento skript: počas "
+"zostavovania sa spúšťa na vašom počítači a všetky inštalačné skripty bežia ako "
+"root. {link}"
+
+#: pakchan_core/ui/detail.py:761
+#, python-brace-format
+msgid "… and {n} more file"
+msgid_plural "… and {n} more files"
+msgstr[0] "… a {n} ďalší súbor"
+msgstr[1] "… a {n} ďalšie súbory"
+msgstr[2] "… a {n} ďalších súborov"
+
+#: pakchan_core/ui/detail.py:800
+msgid "Report"
+msgstr "Nahlásiť"
+
+#: pakchan_core/ui/detail.py:802
+msgid "Report a wrong changelog"
+msgstr "Nahlásiť nesprávny zoznam zmien"
+
+#: pakchan_core/ui/detail.py:809
+msgid "Sending a report needs a GitHub account."
+msgstr "Odoslanie hlásenia vyžaduje účet na službe GitHub."
+
+#: pakchan_core/ui/detail.py:812
+msgid "Report on GitHub"
+msgstr "Nahlásiť na GitHub"
+
+#: pakchan_core/ui/detail.py:819
+msgid "See reported problems"
+msgstr "Zobraziť nahlásené problémy"
+
+#: pakchan_core/ui/detail.py:821
+msgid "Opens the list of issues; no login needed to read it"
+msgstr "Otvorí zoznam problémov; na jeho čítanie netreba prihlásenie"
+
+#: pakchan_core/ui/loading.py:45 pakchan_core/ui/loading.py:125
+#, python-brace-format
+msgid "{n} with updates"
+msgid_plural "{n} with updates"
+msgstr[0] "{n} s aktualizáciou"
+msgstr[1] "{n} s aktualizáciami"
+msgstr[2] "{n} s aktualizáciami"
+
+#: pakchan_core/ui/loading.py:49
+#, python-brace-format
+msgid "{n} available to install"
+msgid_plural "{n} available to install"
+msgstr[0] "{n} dostupný na inštaláciu"
+msgstr[1] "{n} dostupné na inštaláciu"
+msgstr[2] "{n} dostupných na inštaláciu"
+
+#: pakchan_core/ui/loading.py:54
+msgid "search results"
+msgstr "výsledky hľadania"
+
+#: pakchan_core/ui/loading.py:56
+#, python-brace-format
+msgid "{n} popular pick"
+msgid_plural "{n} popular picks"
+msgstr[0] "{n} obľúbený tip"
+msgstr[1] "{n} obľúbené tipy"
+msgstr[2] "{n} obľúbených tipov"
+
+#: pakchan_core/ui/loading.py:58
+msgid "searching Flatpak…"
+msgstr "prehľadáva sa Flatpak…"
+
+#: pakchan_core/ui/loading.py:60
+#, python-brace-format
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} vybraný"
+msgstr[1] "{n} vybrané"
+msgstr[2] "{n} vybraných"
+
+#: pakchan_core/ui/loading.py:77
+#, python-brace-format
+msgid "{n} package total"
+msgid_plural "{n} packages total"
+msgstr[0] "{n} balík celkom"
+msgstr[1] "{n} balíky celkom"
+msgstr[2] "{n} balíkov celkom"
+
+#: pakchan_core/ui/loading.py:80
+#, python-brace-format
+msgid "{n} update available"
+msgid_plural "{n} updates available"
+msgstr[0] "{n} dostupná aktualizácia"
+msgstr[1] "{n} dostupné aktualizácie"
+msgstr[2] "{n} dostupných aktualizácií"
+
+#: pakchan_core/ui/loading.py:89
+#, python-brace-format
+msgid "{n} installed"
+msgid_plural "{n} installed"
+msgstr[0] "{n} nainštalovaný"
+msgstr[1] "{n} nainštalované"
+msgstr[2] "{n} nainštalovaných"
+
+#: pakchan_core/ui/loading.py:92
+#, python-brace-format
+msgid "{n} popular pick to explore"
+msgid_plural "{n} popular picks to explore"
+msgstr[0] "{n} obľúbený tip na preskúmanie"
+msgstr[1] "{n} obľúbené tipy na preskúmanie"
+msgstr[2] "{n} obľúbených tipov na preskúmanie"
+
+#: pakchan_core/ui/loading.py:97
+#, python-brace-format
+msgid "{n} pending update"
+msgid_plural "{n} pending updates"
+msgstr[0] "{n} čakajúca aktualizácia"
+msgstr[1] "{n} čakajúce aktualizácie"
+msgstr[2] "{n} čakajúcich aktualizácií"
+
+#: pakchan_core/ui/loading.py:103
+#, python-brace-format
+msgid "{n} explicitly installed (not installed as a dependency)"
+msgid_plural "{n} explicitly installed (not installed as a dependency)"
+msgstr[0] "{n} explicitne nainštalovaný (nenainštalovaný ako závislosť)"
+msgstr[1] "{n} explicitne nainštalované (nenainštalované ako závislosť)"
+msgstr[2] "{n} explicitne nainštalovaných (nenainštalovaných ako závislosť)"
+
+#: pakchan_core/ui/loading.py:112
+#, python-brace-format
+msgid "{n} orphan — dependencies that nothing needs any more"
+msgid_plural "{n} orphans — dependencies that nothing needs any more"
+msgstr[0] "{n} osirelý balík — závislosť, ktorú už nič nepotrebuje"
+msgstr[1] "{n} osirelé balíky — závislosti, ktoré už nič nepotrebuje"
+msgstr[2] "{n} osirelých balíkov — závislosti, ktoré už nič nepotrebuje"
+
+#: pakchan_core/ui/loading.py:120
+#, python-brace-format
+msgid "{source}: {n} installed"
+msgid_plural "{source}: {n} installed"
+msgstr[0] "{source}: {n} nainštalovaný"
+msgstr[1] "{source}: {n} nainštalované"
+msgstr[2] "{source}: {n} nainštalovaných"
+
+#: pakchan_core/ui/loading.py:133 pakchan.py:390
+msgid "Loading packages…"
+msgstr "Načítavajú sa balíky…"
+
+#: pakchan_core/ui/loading.py:134 pakchan.py:391
+msgid "Reading local package databases"
+msgstr "Čítajú sa lokálne databázy balíkov"
+
+#: pakchan_core/ui/loading.py:162
+msgid "No packages found"
+msgstr "Nenašli sa žiadne balíky"
+
+#: pakchan_core/ui/loading.py:163
+msgid "Could not read the local package database."
+msgstr "Lokálnu databázu balíkov sa nepodarilo prečítať."
+
+#: pakchan_core/ui/loading.py:188
+#, python-brace-format
+msgid "Databases refreshed — {n} update waiting."
+msgid_plural "Databases refreshed — {n} updates waiting."
+msgstr[0] "Databázy obnovené — čaká {n} aktualizácia."
+msgstr[1] "Databázy obnovené — čakajú {n} aktualizácie."
+msgstr[2] "Databázy obnovené — čaká {n} aktualizácií."
+
+#: pakchan_core/ui/loading.py:196
+msgid "Databases refreshed — nothing to update."
+msgstr "Databázy obnovené — nie je čo aktualizovať."
+
+#: pakchan_core/ui/loading.py:205
+msgid "checking for newer updates…"
+msgstr "kontrolujú sa novšie aktualizácie…"
+
+#: pakchan_core/ui/loading.py:245
+msgid "offline — showing results from the last sync"
+msgstr "offline — zobrazujú sa výsledky z poslednej synchronizácie"
+
+#: pakchan_core/ui/loading.py:247
+msgid "couldn't check online — showing results from the last sync"
+msgstr ""
+"online kontrola sa nepodarila — zobrazujú sa výsledky z poslednej synchronizácie"
+
+#: pakchan_core/ui/loading.py:250
+#, python-brace-format
+msgid "updates checked {time} ({sources} unavailable)"
+msgstr "aktualizácie skontrolované {time} ({sources} nedostupné)"
+
+#: pakchan_core/ui/loading.py:254
+#, python-brace-format
+msgid "updates checked {time}"
+msgstr "aktualizácie skontrolované {time}"
+
+#: pakchan_core/ui/loading.py:282
+msgid "No description available."
+msgstr "Popis nie je k dispozícii."
+
+#: pakchan_core/ui/package_list.py:122
+msgid "Search…"
+msgstr "Hľadať…"
+
+#: pakchan_core/ui/package_list.py:129 pakchan_core/ui/preferences.py:47
+msgid "Search"
+msgstr "Hľadať"
+
+#: pakchan_core/ui/package_list.py:136 pakchan_core/ui/preferences.py:123
+msgid "Sort order"
+msgstr "Poradie"
+
+#: pakchan_core/ui/package_list.py:141
+msgid "Select all"
+msgstr "Vybrať všetko"
+
+#: pakchan_core/ui/package_list.py:147 pakchan_core/ui/package_list.py:554
+#: pakchan_core/ui/package_list.py:563
+#, python-brace-format
+msgid "Update ({n})"
+msgstr "Aktualizovať ({n})"
+
+#: pakchan_core/ui/package_list.py:241
+msgid "dep"
+msgstr "závislosť"
+
+#: pakchan_core/ui/package_list.py:244
+msgid "not installed"
+msgstr "nenainštalované"
+
+#: pakchan_core/ui/package_list.py:313
+msgid "Select to install"
+msgstr "Vybrať na inštaláciu"
+
+#: pakchan_core/ui/package_list.py:317
+msgid "Select to update"
+msgstr "Vybrať na aktualizáciu"
+
+#: pakchan_core/ui/package_list.py:321
+msgid "Select to uninstall"
+msgstr "Vybrať na odinštalovanie"
+
+#: pakchan_core/ui/package_list.py:330
+#, python-brace-format
+msgid "Available: {version}"
+msgstr "Dostupné: {version}"
+
+#: pakchan_core/ui/package_list.py:390
+msgid "Copy name"
+msgstr "Kopírovať názov"
+
+#: pakchan_core/ui/package_list.py:391
+msgid "Open homepage"
+msgstr "Otvoriť domovskú stránku"
+
+#: pakchan_core/ui/package_list.py:392
+msgid "Force-refresh changelog"
+msgstr "Vynútiť obnovenie zoznamu zmien"
+
+#: pakchan_core/ui/package_list.py:400
+#, python-brace-format
+msgid "Changelog cache cleared for {name}."
+msgstr "Vyrovnávacia pamäť zoznamu zmien pre {name} bola vymazaná."
+
+#: pakchan_core/ui/package_list.py:511
+msgid "No matching packages"
+msgstr "Žiadne zodpovedajúce balíky"
+
+#: pakchan_core/ui/package_list.py:515
+#, python-brace-format
+msgid "Nothing matches “{query}” in {place}. Try a different search term."
+msgstr "V časti {place} nič nezodpovedá „{query}“. Skúste iný hľadaný výraz."
+
+#: pakchan_core/ui/package_list.py:518
+#, python-brace-format
+msgid "Nothing matches “{query}”. Try a different search term."
+msgstr "Nič nezodpovedá „{query}“. Skúste iný hľadaný výraz."
+
+#: pakchan_core/ui/package_list.py:521
+msgid "No orphans"
+msgstr "Žiadne osirelé balíky"
+
+#: pakchan_core/ui/package_list.py:523
+msgid "Every package that was installed as a dependency is still needed."
+msgstr "Každý balík nainštalovaný ako závislosť je stále potrebný."
+
+#: pakchan_core/ui/package_list.py:526
+msgid "No packages here"
+msgstr "Nie sú tu žiadne balíky"
+
+#: pakchan_core/ui/package_list.py:527
+msgid "Nothing in this category right now."
+msgstr "V tejto kategórii momentálne nič nie je."
+
+#: pakchan_core/ui/package_list.py:558
+#, python-brace-format
+msgid "Apply ({n})"
+msgstr "Použiť ({n})"
+
+#: pakchan_core/ui/package_list.py:560
+#, python-brace-format
+msgid "Uninstall ({n})"
+msgstr "Odinštalovať ({n})"
+
+#: pakchan_core/ui/package_list.py:562
+#, python-brace-format
+msgid "Install ({n})"
+msgstr "Nainštalovať ({n})"
+
+#: pakchan_core/ui/package_list.py:633
+msgid "Will be installed"
+msgstr "Bude nainštalované"
+
+#: pakchan_core/ui/package_list.py:640
+msgid "Will be updated"
+msgstr "Bude aktualizované"
+
+#: pakchan_core/ui/package_list.py:644
+msgid "Will be uninstalled"
+msgstr "Bude odinštalované"
+
+#: pakchan_core/ui/package_list.py:701
+msgid "Loading…"
+msgstr "Načítava sa…"
+
+#: pakchan_core/ui/package_list.py:723
+msgid "Loaded from cache"
+msgstr "Načítané z vyrovnávacej pamäte"
+
+#: pakchan_core/ui/preferences.py:48
+msgid "Clear the search, or leave it"
+msgstr "Vymazať hľadanie alebo z neho odísť"
+
+#: pakchan_core/ui/preferences.py:49
+msgid "Move through the package list"
+msgstr "Pohyb v zozname balíkov"
+
+#: pakchan_core/ui/preferences.py:50 pakchan.py:328
+msgid "Refresh packages"
+msgstr "Obnoviť balíky"
+
+#: pakchan_core/ui/preferences.py:51 pakchan_core/ui/preferences.py:80 pakchan.py:346
+msgid "Preferences"
+msgstr "Nastavenia"
+
+#: pakchan_core/ui/preferences.py:52 pakchan_core/ui/preferences.py:294
+msgid "Keyboard shortcuts"
+msgstr "Klávesové skratky"
+
+#: pakchan_core/ui/preferences.py:53 pakchan_core/ui/tray.py:183
+msgid "Quit"
+msgstr "Ukončiť"
+
+#: pakchan_core/ui/preferences.py:99
+msgid "Appearance"
+msgstr "Vzhľad"
+
+#: pakchan_core/ui/preferences.py:101
+msgid "Theme"
+msgstr "Téma"
+
+#: pakchan_core/ui/preferences.py:104
+msgid "Color scheme"
+msgstr "Farebná téma"
+
+#: pakchan_core/ui/preferences.py:106 pakchan_core/ui/preferences.py:113
+#: pakchan_core/ui/preferences.py:250 pakchan_core/ui/preferences.py:258
+msgid "Automatic"
+msgstr "Automaticky"
+
+#: pakchan_core/ui/preferences.py:106
+msgid "Light"
+msgstr "Svetlá"
+
+#: pakchan_core/ui/preferences.py:106
+msgid "Dark"
+msgstr "Tmavá"
+
+#: pakchan_core/ui/preferences.py:111
+msgid "Language"
+msgstr "Jazyk"
+
+#: pakchan_core/ui/preferences.py:111
+msgid "Restart Pakchan to apply this setting."
+msgstr "Na uplatnenie tohto nastavenia reštartujte Pakchan."
+
+#: pakchan_core/ui/preferences.py:116
+msgid "Interface language"
+msgstr "Jazyk rozhrania"
+
+#: pakchan_core/ui/preferences.py:119
+msgid "Startup"
+msgstr "Spustenie"
+
+#: pakchan_core/ui/preferences.py:119
+msgid "Restart Pakchan to apply these settings."
+msgstr "Na uplatnenie týchto nastavení reštartujte Pakchan."
+
+#: pakchan_core/ui/preferences.py:121
+msgid "Start page"
+msgstr "Úvodná stránka"
+
+#: pakchan_core/ui/preferences.py:126
+msgid "Background"
+msgstr "Pozadie"
+
+#: pakchan_core/ui/preferences.py:129
+msgid "Minimize to tray"
+msgstr "Minimalizovať do systémovej lišty"
+
+#: pakchan_core/ui/preferences.py:131
+msgid ""
+"Closing the window minimizes Pakchan to the tray. Quit from the tray menu or with "
+"Ctrl+Q."
+msgstr ""
+"Zatvorenie okna minimalizuje Pakchan do systémovej lišty. Ukončiť ho môžete z "
+"ponuky v lište alebo klávesmi Ctrl+Q."
+
+#: pakchan_core/ui/preferences.py:141
+msgid "Start at login"
+msgstr "Spustiť pri prihlásení"
+
+#: pakchan_core/ui/preferences.py:141
+msgid "Starts minimized to the tray."
+msgstr "Spustí sa minimalizovaný do systémovej lišty."
+
+#: pakchan_core/ui/preferences.py:151
+msgid "No tray found"
+msgstr "Systémová lišta sa nenašla"
+
+#: pakchan_core/ui/preferences.py:152
+#, python-brace-format
+msgid "On GNOME, install the {link}."
+msgstr "V prostredí GNOME nainštalujte {link}."
+
+#: pakchan_core/ui/preferences.py:154
+msgid "AppIndicator extension"
+msgstr "rozšírenie AppIndicator"
+
+#: pakchan_core/ui/preferences.py:162 pakchan_core/ui/preferences.py:164
+msgid "Sources"
+msgstr "Zdroje"
+
+#: pakchan_core/ui/preferences.py:164
+msgid "Turn on/off package sources."
+msgstr "Zapnúť alebo vypnúť zdroje balíkov."
+
+#: pakchan_core/ui/preferences.py:180
+msgid "Install apps for"
+msgstr "Inštalovať aplikácie pre"
+
+#: pakchan_core/ui/preferences.py:183
+msgid "Ask me"
+msgstr "Opýtať sa"
+
+#: pakchan_core/ui/preferences.py:184
+msgid "Everyone (system)"
+msgstr "Všetkých (systém)"
+
+#: pakchan_core/ui/preferences.py:185
+msgid "Only me (user)"
+msgstr "Iba mňa (používateľ)"
+
+#: pakchan_core/ui/preferences.py:187
+msgid ""
+"Used when a remote such as Flathub is set up both system-wide and for your user."
+msgstr ""
+"Použije sa, keď je vzdialený repozitár, napríklad Flathub, nastavený systémovo aj "
+"pre vášho používateľa."
+
+#: pakchan_core/ui/preferences.py:192
+msgid "AUR safety"
+msgstr "Bezpečnosť AUR"
+
+#: pakchan_core/ui/preferences.py:194
+msgid "Review PKGBUILD changes before updating"
+msgstr "Skontrolovať zmeny v PKGBUILD pred aktualizáciou"
+
+#: pakchan_core/ui/preferences.py:196
+msgid ""
+"Shows what changed in the PKGBUILD and install scripts since the version you have "
+"installed, and asks before the update goes on."
+msgstr ""
+"Zobrazí, čo sa zmenilo v PKGBUILD a inštalačných skriptoch od nainštalovanej "
+"verzie, a opýta sa pred pokračovaním aktualizácie."
+
+#: pakchan_core/ui/preferences.py:208
+msgid ""
+"Shows the PKGBUILD and install scripts of a new AUR package, with the security "
+"check, and asks before it is installed, even when nothing suspicious is found."
+msgstr ""
+"Zobrazí PKGBUILD a inštalačné skripty nového balíka z AUR spolu s bezpečnostnou "
+"kontrolou a opýta sa pred inštaláciou, aj keď sa nenájde nič podozrivé."
+
+#: pakchan_core/ui/preferences.py:219 pakchan_core/ui/preferences.py:237
+msgid "Changelogs"
+msgstr "Zoznamy zmien"
+
+#: pakchan_core/ui/preferences.py:221
+msgid "Help other users"
+msgstr "Pomôžte ostatným používateľom"
+
+#: pakchan_core/ui/preferences.py:223
+msgid ""
+"Add a changelog source to the community database if Pakchan doesn't currently "
+"display it. This will help improve the shared database."
+msgstr ""
+"Ak Pakchan zoznam zmien niektorého balíka nezobrazuje, pridajte jeho zdroj do "
+"komunitnej databázy. Pomôže to zlepšiť spoločnú databázu."
+
+#: pakchan_core/ui/preferences.py:228
+msgid "Opens a short form in your browser."
+msgstr "Otvorí krátky formulár vo vašom prehliadači."
+
+#: pakchan_core/ui/preferences.py:230
+msgid "Open form"
+msgstr "Otvoriť formulár"
+
+#: pakchan_core/ui/preferences.py:240
+msgid "Keep results for"
+msgstr "Uchovávať výsledky"
+
+#: pakchan_core/ui/preferences.py:242
+#, python-brace-format
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} deň"
+msgstr[1] "{n} dni"
+msgstr[2] "{n} dní"
+
+#: pakchan_core/ui/preferences.py:245
+msgid "Applies to lookups from now on; clear the cache to fetch again."
+msgstr ""
+"Platí pre vyhľadávania odteraz; vymažte vyrovnávaciu pamäť, aby sa údaje stiahli "
+"znova."
+
+#: pakchan_core/ui/preferences.py:248
+msgid "Versions per package"
+msgstr "Počet verzií na balík"
+
+#: pakchan_core/ui/preferences.py:256
+msgid "Lines per version"
+msgstr "Počet riadkov na verziu"
+
+#: pakchan_core/ui/preferences.py:263
+msgid "Clear changelog cache"
+msgstr "Vymazať vyrovnávaciu pamäť zoznamov zmien"
+
+#: pakchan_core/ui/preferences.py:264
+msgid "Forget every saved changelog so it is looked up again."
+msgstr "Zabudnúť každý uložený zoznam zmien, aby sa vyhľadal znova."
+
+#: pakchan_core/ui/preferences.py:266
+msgid "Clear"
+msgstr "Vymazať"
+
+#: pakchan_core/ui/preferences.py:276
+msgid "Shortcuts"
+msgstr "Skratky"
+
+#: pakchan_core/ui/preferences.py:325
+msgid "Could not change the start-at-login entry."
+msgstr "Položku spustenia pri prihlásení sa nepodarilo zmeniť."
+
+#: pakchan_core/ui/preferences.py:348
+msgid "Cleared"
+msgstr "Vymazané"
+
+#: pakchan_core/ui/preferences.py:352
+#, python-brace-format
+msgid "Changelog cache cleared ({count} saved result)."
+msgid_plural "Changelog cache cleared ({count} saved results)."
+msgstr[0] ""
+"Vyrovnávacia pamäť zoznamov zmien bola vymazaná ({count} uložený výsledok)."
+msgstr[1] ""
+"Vyrovnávacia pamäť zoznamov zmien bola vymazaná ({count} uložené výsledky)."
+msgstr[2] ""
+"Vyrovnávacia pamäť zoznamov zmien bola vymazaná ({count} uložených výsledkov)."
+
+#: pakchan_core/ui/preferences.py:368
+msgid ""
+"A PAMAC-like package manager for Manjaro/Arch Linux with real changelogs for "
+"Pacman, AUR, Flatpak, and Snap."
+msgstr ""
+"Správca balíkov podobný PAMAC pre Manjaro/Arch Linux so skutočnými zoznamami zmien "
+"pre Pacman, AUR, Flatpak a Snap."
+
+#. Translators: put your own name here (and your e-mail or web page if you like)
+#: pakchan_core/ui/preferences.py:383
+msgid "translator-credits"
+msgstr "Jozef Gaal"
+
+#: pakchan_core/ui/preferences.py:384
+msgid "Donate"
+msgstr "Podporiť"
+
+#: pakchan_core/ui/preferences.py:409
+msgid "GitHub token"
+msgstr "GitHub token"
+
+#: pakchan_core/ui/preferences.py:411
+msgid ""
+"Usually not necessary. The token increases GitHub's limit from 60 requests per hour "
+"to 5000. It needs no permissions."
+msgstr ""
+"Zvyčajne nie je potrebný. Token zvyšuje limit na službe GitHub zo 60 požiadaviek za "
+"hodinu na 5000. Nepotrebuje žiadne oprávnenia."
+
+#: pakchan_core/ui/preferences.py:417
+msgid ""
+"How to get one:\n"
+"1. Open the link below and log in to GitHub.\n"
+"2. Leave all the boxes unticked and click “Generate token”.\n"
+"3. Copy the token (it starts with ghp_) and paste it here."
+msgstr ""
+"Ako ho získať:\n"
+"1. Otvorte odkaz nižšie a prihláste sa na GitHub.\n"
+"2. Nechajte všetky políčka nezaškrtnuté a kliknite na „Generate token“.\n"
+"3. Skopírujte token (začína sa ghp_) a vložte ho sem."
+
+#: pakchan_core/ui/preferences.py:429
+msgid "Create a token on GitHub"
+msgstr "Vytvoriť token na službe GitHub"
+
+#: pakchan_core/ui/preferences.py:434
+msgid "A token is saved — paste a new one to replace it"
+msgstr "Token je uložený — vložte nový, ktorým ho nahradíte"
+
+#: pakchan_core/ui/preferences.py:436
+msgid "Paste your token here"
+msgstr "Sem vložte token"
+
+#: pakchan_core/ui/preferences.py:442
+msgid "Remove the saved token"
+msgstr "Odstrániť uložený token"
+
+#: pakchan_core/ui/preferences.py:443
+msgid "Remove"
+msgstr "Odstrániť"
+
+#: pakchan_core/ui/preferences.py:455
+#, python-brace-format
+msgid "Saved in {path}, readable only by you. Pakchan sends it only to GitHub."
+msgstr "Uložený v {path}, čitateľný iba vami. Pakchan ho posiela iba na GitHub."
+
+#: pakchan_core/ui/preferences.py:469
+msgid "GitHub token removed."
+msgstr "GitHub token bol odstránený."
+
+#: pakchan_core/ui/preferences.py:475
+msgid "No token entered — nothing was changed."
+msgstr "Nezadali ste token — nič sa nezmenilo."
+
+#: pakchan_core/ui/preferences.py:479
+msgid ""
+"That doesn't look like a GitHub token. Copy the whole token, starting with ghp_ or "
+"github_pat_."
+msgstr ""
+"Toto nevyzerá ako GitHub token. Skopírujte celý token, ktorý sa začína ghp_ alebo "
+"github_pat_."
+
+#: pakchan_core/ui/preferences.py:485
+msgid "Checking the token with GitHub…"
+msgstr "Token sa overuje na službe GitHub…"
+
+#: pakchan_core/ui/preferences.py:499
+msgid "GitHub rejected this token, so it was not saved. Check your token."
+msgstr "GitHub tento token odmietol, preto sa neuložil. Skontrolujte token."
+
+#: pakchan_core/ui/preferences.py:505
+#, python-brace-format
+msgid "Could not save the token: {error}"
+msgstr "Token sa nepodarilo uložiť: {error}"
+
+#: pakchan_core/ui/preferences.py:511
+#, python-brace-format
+msgid "GitHub token saved — {limit} lookup per hour."
+msgid_plural "GitHub token saved — {limit} lookups per hour."
+msgstr[0] "GitHub token uložený — {limit} vyhľadávanie za hodinu."
+msgstr[1] "GitHub token uložený — {limit} vyhľadávania za hodinu."
+msgstr[2] "GitHub token uložený — {limit} vyhľadávaní za hodinu."
+
+#: pakchan_core/ui/preferences.py:516
+msgid "GitHub token saved."
+msgstr "GitHub token bol uložený."
+
+#: pakchan_core/ui/preferences.py:520
+msgid "GitHub token saved, but it could not be checked right now (no connection?)."
+msgstr "GitHub token bol uložený, ale teraz sa nedal overiť (bez pripojenia?)."
+
+#: pakchan_core/ui/system_actions.py:79
+msgid "Only one file is installed at a time; the others were skipped."
+msgstr "Naraz sa inštaluje iba jeden súbor; ostatné sa preskočili."
+
+#: pakchan_core/ui/system_actions.py:83 pakchan_core/ui/system_actions.py:128
+msgid ""
+"Only package files (*.pkg.tar.*) and Flatpak files (*.flatpak, *.flatpakref) can be "
+"installed this way."
+msgstr ""
+"Týmto spôsobom sa dajú inštalovať iba súbory balíkov (*.pkg.tar.*) a súbory Flatpak "
+"(*.flatpak, *.flatpakref)."
+
+#: pakchan_core/ui/system_actions.py:102
+msgid "Package and Flatpak files"
+msgstr "Súbory balíkov a Flatpak"
+
+#: pakchan_core/ui/system_actions.py:108
+msgid "Install from a package file"
+msgstr "Inštalovať zo súboru balíka"
+
+#: pakchan_core/ui/system_actions.py:149
+msgid "That is not a package file or a Flatpak file."
+msgstr "Toto nie je súbor balíka ani súbor Flatpak."
+
+#: pakchan_core/ui/system_actions.py:152 pakchan_core/ui/system_actions.py:233
+msgid "That file name cannot be used."
+msgstr "Tento názov súboru sa nedá použiť."
+
+#: pakchan_core/ui/system_actions.py:162
+msgid "Reading the package file…"
+msgstr "Číta sa súbor balíka…"
+
+#: pakchan_core/ui/system_actions.py:179
+#, python-brace-format
+msgid "the file could not be copied: {reason}"
+msgstr "súbor sa nepodarilo skopírovať: {reason}"
+
+#: pakchan_core/ui/system_actions.py:182
+msgid "reading the file failed unexpectedly"
+msgstr "čítanie súboru neočakávane zlyhalo"
+
+#: pakchan_core/ui/system_actions.py:196 pakchan_core/ui/system_actions.py:288
+msgid "This file cannot be read"
+msgstr "Tento súbor sa nedá prečítať"
+
+#: pakchan_core/ui/system_actions.py:197
+#, python-brace-format
+msgid ""
+"{name}\n"
+"\n"
+"pacman says: {error}"
+msgstr ""
+"{name}\n"
+"\n"
+"pacman hlási: {error}"
+
+#: pakchan_core/ui/system_actions.py:201
+msgid "This package cannot be installed"
+msgstr "Tento balík sa nedá nainštalovať"
+
+#: pakchan_core/ui/system_actions.py:202
+#, python-brace-format
+msgid ""
+"Pacman refuses it:\n"
+"{reasons}"
+msgstr ""
+"Pacman ho odmieta:\n"
+"{reasons}"
+
+#: pakchan_core/ui/system_actions.py:209 pakchan_core/ui/system_actions.py:295
+#, python-brace-format
+msgid "File: {name}"
+msgstr "Súbor: {name}"
+
+#: pakchan_core/ui/system_actions.py:214
+msgid "What else pacman installs with it could not be previewed."
+msgstr "Nedalo sa zobraziť, čo ďalšie pacman s ním nainštaluje."
+
+#: pakchan_core/ui/system_actions.py:215
+msgid "Install this package file?"
+msgstr "Nainštalovať tento súbor balíka?"
+
+#: pakchan_core/ui/system_actions.py:244 pakchan_core/ui/system_actions.py:341
+#, python-brace-format
+msgid "Installing {name}…"
+msgstr "Inštaluje sa {name}…"
+
+#: pakchan_core/ui/system_actions.py:253
+msgid "Flatpak is not installed."
+msgstr "Flatpak nie je nainštalovaný."
+
+#: pakchan_core/ui/system_actions.py:258
+msgid "Reading the file…"
+msgstr "Číta sa súbor…"
+
+#: pakchan_core/ui/system_actions.py:274
+#, python-brace-format
+msgid "The file could not be copied: {reason}"
+msgstr "Súbor sa nepodarilo skopírovať: {reason}"
+
+#: pakchan_core/ui/system_actions.py:277
+msgid "Reading the file failed unexpectedly."
+msgstr "Čítanie súboru neočakávane zlyhalo."
+
+#: pakchan_core/ui/system_actions.py:289
+#, python-brace-format
+msgid ""
+"{name}\n"
+"\n"
+"{error}"
+msgstr ""
+"{name}\n"
+"\n"
+"{error}"
+
+#: pakchan_core/ui/system_actions.py:296
+msgid "Install this Flatpak file?"
+msgstr "Nainštalovať tento súbor Flatpak?"
+
+#: pakchan_core/ui/system_actions.py:300
+msgid "It is installed for all users (system)."
+msgstr "Nainštaluje sa pre všetkých používateľov (systém)."
+
+#: pakchan_core/ui/system_actions.py:302
+msgid "It is installed for you only (user)."
+msgstr "Nainštaluje sa iba pre vás (používateľ)."
+
+#: pakchan_core/ui/system_actions.py:306
+msgid "Where should it be installed?"
+msgstr "Kam sa má nainštalovať?"
+
+#: pakchan_core/ui/system_actions.py:331
+msgid "That file cannot be installed."
+msgstr "Tento súbor sa nedá nainštalovať."
+
+#: pakchan_core/ui/system_actions.py:349
+msgid "Refresh package databases?"
+msgstr "Obnoviť databázy balíkov?"
+
+#: pakchan_core/ui/system_actions.py:351
+msgid "Refresh"
+msgstr "Obnoviť"
+
+#: pakchan_core/ui/system_actions.py:369
+msgid "Refreshing the package databases…"
+msgstr "Obnovujú sa databázy balíkov…"
+
+#: pakchan_core/ui/system_actions.py:375
+msgid "The databases were not refreshed."
+msgstr "Databázy sa neobnovili."
+
+#: pakchan_core/ui/system_actions.py:382
+msgid "Refreshing the AUR list…"
+msgstr "Obnovuje sa zoznam AUR…"
+
+#: pakchan_core/ui/system_actions.py:402
+msgid ":: AUR list updated"
+msgstr ":: Zoznam AUR bol aktualizovaný"
+
+#: pakchan_core/ui/system_actions.py:405
+msgid ":: The AUR list could not be downloaded; the old one stays in use"
+msgstr ":: Zoznam AUR sa nepodarilo stiahnuť; ostáva v používaní starý"
+
+#: pakchan_core/ui/system_actions.py:407
+msgid "Could not download the AUR list. Check your connection."
+msgstr "Zoznam AUR sa nepodarilo stiahnuť. Skontrolujte pripojenie."
+
+#: pakchan_core/ui/tray.py:180
+msgid "Open Pakchan"
+msgstr "Otvoriť Pakchan"
+
+#: pakchan_core/ui/tray.py:181
+msgid "Check for updates"
+msgstr "Skontrolovať aktualizácie"
+
+#: pakchan.py:77
+msgid "Start hidden in the tray (needs the tray setting)"
+msgstr "Spustiť skrytý v systémovej lište (vyžaduje príslušné nastavenie)"
+
+#: pakchan.py:334
+msgid "Show categories"
+msgstr "Zobraziť kategórie"
+
+#: pakchan.py:341
+msgid "Menu"
+msgstr "Ponuka"
+
+#: pakchan.py:344
+msgid "Install from file…"
+msgstr "Inštalovať zo súboru…"
+
+#: pakchan.py:345
+msgid "Refresh databases"
+msgstr "Obnoviť databázy"
+
+#: pakchan.py:348
+msgid "About Pakchan"
+msgstr "O aplikácii Pakchan"
+
+#: pakchan.py:381
+msgid ""
+"⚠ Official sync DB could not be read. All packages shown as AUR/foreign. Run: sudo "
+"pacman -Sy"
+msgstr ""
+"⚠ Oficiálnu synchronizačnú databázu sa nepodarilo prečítať. Všetky balíky sa "
+"zobrazujú ako AUR/cudzie. Spustite: sudo pacman -Sy"
+
+#: pakchan.py:442
+msgid "Ready"
+msgstr "Pripravené"
+
+#: pakchan.py:493
+#, python-brace-format
+msgid "Copied “{text}” to clipboard."
+msgstr "„{text}“ bolo skopírované do schránky."
+
+#: pakchan.py:499
+msgid "Refusing to open a non-http(s) link."
+msgstr "Odkaz, ktorý nie je http(s), sa neotvorí."
+
+#: pakchan.py:505
+msgid "Could not open the browser."
+msgstr "Prehliadač sa nepodarilo otvoriť."
+
+#: sk.mayday.pakchan.desktop:3
+msgid "Pakchan"
+msgstr "Pakchan"
+
+#: sk.mayday.pakchan.desktop:4
+msgid "Package Manager"
+msgstr "Správca balíkov"
+
+#: sk.mayday.pakchan.desktop:5
+msgid "Package manager with real changelogs for Pacman, AUR, Flatpak, and Snap"
+msgstr "Správca balíkov so skutočnými zoznamami zmien pre Pacman, AUR, Flatpak a Snap"
+
+#: sk.mayday.pakchan.desktop:10
+msgid "packages;update;changelog;pacman;aur;flatpak;snap;"
+msgstr "balíky;aktualizácie;zoznam zmien;pacman;aur;flatpak;snap;"
+

@@ -19,6 +19,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+try:
+    from ..i18n import _
+except ImportError:  # loaded as a file of its own (tests/test_pkgscan.py): no translations
+
+    def _(message: str) -> str:
+        return message
+
 RED = "red"
 YELLOW = "yellow"
 
@@ -514,7 +521,9 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
             add(
                 RED,
                 "known-bad-package",
-                f"'{w.value}' is an npm package used by the June 2026 AUR malware campaign.",
+                _("'{name}' is an npm package used by the June 2026 AUR malware campaign.").format(
+                    name=w.value
+                ),
             )
     i = _head_index(ws)
     if i is None:
@@ -531,8 +540,10 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
         add(
             RED,
             "hidden-command",
-            f"The command '{name}' is written in a way that hides its "
-            "name (split quotes, escapes or variables). Honest packages have no reason to.",
+            _(
+                "The command '{name}' is written in a way that hides its "
+                "name (split quotes, escapes or variables). Honest packages have no reason to."
+            ).format(name=name),
         )
 
     in_build = kind != "install" and (scope in BUILD_FUNCTIONS or scope.startswith("package_"))
@@ -549,15 +560,17 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
                 add(
                     RED,
                     "pipe-to-shell",
-                    "A download is piped straight into a shell, so it runs "
-                    "before anyone can read it.",
+                    _(
+                        "A download is piped straight into a shell, so it runs "
+                        "before anyone can read it."
+                    ),
                 )
                 break
             if _is_decoder(up, env):
                 add(
                     RED,
                     "encoded-exec",
-                    "Decoded data is piped into a shell: what it runs cannot be reviewed.",
+                    _("Decoded data is piped into a shell: what it runs cannot be reviewed."),
                 )
                 break
         if any(s.value.startswith("<(") for s in args) and any(
@@ -566,8 +579,10 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
             add(
                 RED,
                 "pipe-to-shell",
-                "A download is run through a shell with process "
-                "substitution, so it runs before anyone can read it.",
+                _(
+                    "A download is run through a shell with process "
+                    "substitution, so it runs before anyone can read it."
+                ),
             )
     if name in FETCHERS:
         out = _output_path(args)
@@ -575,36 +590,46 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
             add(
                 RED,
                 "download-to-system-path",
-                f"A download is written straight to {out}, outside the package folder.",
+                _("A download is written straight to {path}, outside the package folder.").format(
+                    path=out
+                ),
             )
         else:
             add(
                 YELLOW,
                 "network-fetch",
-                f"'{name}' downloads something while the package is "
-                "built or installed. Sources belong in source=() so makepkg can check them.",
+                _(
+                    "'{name}' downloads something while the package is "
+                    "built or installed. Sources belong in source=() so makepkg can check them."
+                ).format(name=name),
             )
     if name in _INSTALLERS:
         found = _registry_names(name, args)
         if found:
             shown = ", ".join(found[:3])
             tier = RED if kind == "install" else YELLOW
-            where = (
-                "when the package is installed, as root" if kind == "install" else "while building"
-            )
-            add(
-                tier,
-                "registry-install",
-                f"'{name}' fetches {shown} from the internet {where}. "
-                "Normal packages install what is in source=().",
-            )
+            if kind == "install":
+                text = _(
+                    "'{name}' fetches {packages} from the internet when the package is "
+                    "installed, as root. Normal packages install what is in source=()."
+                )
+            else:
+                text = _(
+                    "'{name}' fetches {packages} from the internet while building. "
+                    "Normal packages install what is in source=()."
+                )
+            add(tier, "registry-install", text.format(name=name, packages=shown))
     if kind == "install":
         if name == "chpasswd":
-            add(RED, "sets-password", "The install script sets a user's password.")
+            add(RED, "sets-password", _("The install script sets a user's password."))
         if name in ("usermod", "gpasswd", "useradd", "adduser") and any(
             re.search(r"(^|,)(wheel|sudo|root|admin)(,|$)", w.value) for w in args
         ):
-            add(RED, "admin-group", "The install script puts a user into an administrator group.")
+            add(
+                RED,
+                "admin-group",
+                _("The install script puts a user into an administrator group."),
+            )
     if (
         name == "pacman"
         and kind == "install"
@@ -615,8 +640,10 @@ def _check_cmd(cmd: _Cmd, env: dict, kind: str, scope: str, add, depth: int = 0)
         add(
             RED,
             "pacman-in-install",
-            "The install script runs pacman to install or remove "
-            "packages. Real scriptlets do not do that.",
+            _(
+                "The install script runs pacman to install or remove "
+                "packages. Real scriptlets do not do that."
+            ),
         )
 
 
@@ -639,14 +666,18 @@ def _check_privilege(cmd, i, name, kind, in_build, add, env, scope, depth) -> No
             add(
                 RED,
                 "sudo-in-build",
-                f"'{name}' runs inside the build: makepkg runs it as you, "
-                "so it changes your real system instead of the package folder.",
+                _(
+                    "'{name}' runs inside the build: makepkg runs it as you, "
+                    "so it changes your real system instead of the package folder."
+                ).format(name=name),
             )
         elif kind != "install":  # in a scriptlet it is a mistake (already root), not an escape
             add(
                 RED,
                 "sudo-in-build",
-                f"'{name}' at the top of the PKGBUILD runs whenever it is read.",
+                _("'{name}' at the top of the PKGBUILD runs whenever it is read.").format(
+                    name=name
+                ),
             )
     if name != "su" and depth < 3 and j < len(ws):
         _check_cmd(_Cmd(ws[j:], cmd.pipe_from), env, kind, scope, add, depth + 1)
@@ -660,14 +691,18 @@ def _check_executor(args: list, env: dict, kind: str, scope: str, add, depth: in
                 add(
                     RED,
                     "pipe-to-shell",
-                    "A download is passed to eval or sh -c, so it runs before anyone can read it.",
+                    _(
+                        "A download is passed to eval or sh -c, so it runs before anyone can read it."
+                    ),
                 )
                 return
             if _is_decoder(c, env):
                 add(
                     RED,
                     "encoded-exec",
-                    "Decoded data is passed to eval or sh -c: what it runs cannot be reviewed.",
+                    _(
+                        "Decoded data is passed to eval or sh -c: what it runs cannot be reviewed."
+                    ),
                 )
                 return
         if depth < 3 and not a.value.startswith("-") and not a.subs:
@@ -675,8 +710,10 @@ def _check_executor(args: list, env: dict, kind: str, scope: str, add, depth: in
                 add(
                     RED,
                     "encoded-exec",
-                    "eval or sh -c runs a variable whose text was written "
-                    "in hex or octal escapes, so it cannot be read.",
+                    _(
+                        "eval or sh -c runs a variable whose text was written "
+                        "in hex or octal escapes, so it cannot be read."
+                    ),
                 )
                 return
             for c in _parse(_resolve(a.value, env), env, 1):
@@ -689,36 +726,52 @@ def _check_line(raw_line: str, clean: str, kind: str, add) -> None:
         add(
             RED,
             "hidden-unicode",
-            "The line has invisible or direction-changing characters that can hide what it does.",
+            _(
+                "The line has invisible or direction-changing characters that can hide what it does."
+            ),
         )
     if re.search(r"\.onion\b|socks5h?://|\btorsocks\b", clean):
         add(
             RED,
             "tor-fetch",
-            "The line reaches out through Tor or to a .onion address. "
-            "AUR malware used this for its command server.",
+            _(
+                "The line reaches out through Tor or to a .onion address. "
+                "AUR malware used this for its command server."
+            ),
         )
     if re.search(r"aur@aur\.archlinux\.org", clean):
         add(
             RED,
             "aur-push",
-            "The line talks to the AUR over SSH, which is how one AUR "
-            "package spread itself into others.",
+            _(
+                "The line talks to the AUR over SSH, which is how one AUR "
+                "package spread itself into others."
+            ),
         )
     for m in _URL_HOST_RE.finditer(clean):
         if not m.group(1).isascii():
             add(
                 RED,
                 "lookalike-host",
-                f"The host '{m.group(1)}' has non-ASCII characters: it "
-                "can look like a trusted site but be a different one.",
+                _(
+                    "The host '{host}' has non-ASCII characters: it "
+                    "can look like a trusted site but be a different one."
+                ).format(host=m.group(1)),
             )
     if kind == "install" and re.search(
         r"(PasswordAuthentication|PermitRootLogin|PermitEmptyPasswords)\s+yes", clean
     ):
-        add(RED, "ssh-login-opened", "The install script opens SSH to password or root login.")
+        add(
+            RED,
+            "ssh-login-opened",
+            _("The install script opens SSH to password or root login."),
+        )
     if kind == "install" and re.search(r">>?\s*/etc/systemd/system/", clean):
-        add(RED, "writes-systemd-unit", "The install script writes a systemd unit by itself.")
+        add(
+            RED,
+            "writes-systemd-unit",
+            _("The install script writes a systemd unit by itself."),
+        )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -818,7 +871,7 @@ def scan_package(files: list) -> list:
                     f["name"],
                     0,
                     "",
-                    "This update adds an install script, which runs as root.",
+                    _("This update adds an install script, which runs as root."),
                 )
             )
         if f["name"] == "PKGBUILD":
@@ -829,7 +882,9 @@ def scan_package(files: list) -> list:
                     f["name"],
                     0,
                     host,
-                    f"The package now downloads from {host}, which it did not before.",
+                    _("The package now downloads from {host}, which it did not before.").format(
+                        host=host
+                    ),
                 )
                 for host in sorted(_hosts(f["new"]) - _hosts(old))
             )
@@ -841,8 +896,10 @@ def scan_package(files: list) -> list:
                         f["name"],
                         0,
                         "SKIP",
-                        "A checksum was turned into SKIP, so makepkg no longer "
-                        "checks that download.",
+                        _(
+                            "A checksum was turned into SKIP, so makepkg no longer "
+                            "checks that download."
+                        ),
                     )
                 )
     found.sort(key=lambda x: (x.tier != RED, x.file, x.line_no))
@@ -860,11 +917,16 @@ def summary_lines(findings: list) -> list:
     Kinds: ok (nothing found), alert-title and alert, caution-title and caution, code (the line
     that was flagged)."""
     if not findings:
-        return [("No suspicious patterns found. This is a pattern check, not a guarantee.", "ok")]
+        return [
+            (
+                _("No suspicious patterns found. This is a pattern check, not a guarantee."),
+                "ok",
+            )
+        ]
     lines: list = []
     for tier, title, kind in (
-        (RED, "Looks dangerous", "alert"),
-        (YELLOW, "Worth a look", "caution"),
+        (RED, _("Looks dangerous"), "alert"),
+        (YELLOW, _("Worth a look"), "caution"),
     ):
         group = [f for f in findings if f.tier == tier]
         if not group:

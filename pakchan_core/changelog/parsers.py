@@ -64,6 +64,28 @@ def _header_rest_ok(rest: str) -> bool:
     )
 
 
+# English month names by hand: strptime's %b and %B follow the locale of the process, and GTK
+# switches that to the user's language, so "Jan" would stop being read on a Slovak desktop
+_MONTHS = {
+    name: number
+    for number, full in enumerate(
+        (
+            "january february march april may june "
+            "july august september october november december"
+        ).split(),
+        1,
+    )
+    for name in (full, full[:3])
+}
+
+
+def _ymd(year: int, month: int, day: int) -> str:
+    try:
+        return datetime(year, month, day).strftime("%Y-%m-%d")
+    except ValueError:
+        return ""
+
+
 def _header_date(rest: str) -> str:
     """YYYY-MM-DD from "14 Jan 2026", "30-Dec-2025", "2026-01-14"; "" when unknown."""
     rest = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", rest.strip().strip("()[]").strip())
@@ -72,12 +94,14 @@ def _header_date(rest: str) -> str:
     if re.match(r"\d{4} \d{1,2} \d{1,2}$", rest):
         y, mo, d = rest.split()
         return f"{y}-{int(mo):02d}-{int(d):02d}"
-    for fmt in ("%d %b %Y", "%d %B %Y", "%b %d %Y", "%B %d %Y"):
-        try:
-            return datetime.strptime(rest, fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    return ""
+    if m := re.fullmatch(r"(\d{1,2}) ([A-Za-z]+) (\d{4})", rest):
+        day, month, year = m.groups()
+    elif m := re.fullmatch(r"([A-Za-z]+) (\d{1,2}) (\d{4})", rest):
+        month, day, year = m.groups()
+    else:
+        return ""
+    number = _MONTHS.get(month.lower())
+    return _ymd(int(year), number, int(day)) if number else ""
 
 
 _MD_SUBHEADING_RE = re.compile(r"#{2,6}[ \t]+(.+)")

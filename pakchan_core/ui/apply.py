@@ -12,6 +12,7 @@ import gi
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from ..config import get_setting, set_setting
+from ..i18n import _, ngettext
 from ..model import Package
 from ..system.apply_plan import (
     askpass_env_prefix,
@@ -69,6 +70,27 @@ except (ImportError, ValueError):
 _HAVE_VTE = Vte is not None
 
 
+def _name_list(names: list, shown: int) -> str:
+    """The first `shown` names, and how many more there are."""
+    head = ", ".join(names[:shown])
+    rest = len(names) - shown
+    return _("{names}, and {n} more").format(names=head, n=rest) if rest > 0 else head
+
+
+def _progress_text(verb: str, count: int) -> str:
+    """The progress line of an action. `verb` is the English id that progress_verb and the
+    callers of _run_single pass."""
+    texts = {
+        "Removing": ngettext("Removing {n} package(s)…", "Removing {n} package(s)…", count),
+        "Updating": ngettext("Updating {n} package(s)…", "Updating {n} package(s)…", count),
+        "Installing": ngettext(
+            "Installing {n} package(s)…", "Installing {n} package(s)…", count
+        ),
+        "Marking": ngettext("Marking {n} package(s)…", "Marking {n} package(s)…", count),
+    }
+    return texts.get(verb, f"{verb} {count} package(s)…").format(n=count)
+
+
 # Strip ANSI codes from raw pty output for the no-Vte fallback view
 _ANSI_ESCAPE_RE = re.compile(
     r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
@@ -105,18 +127,26 @@ class ApplyMixin:
             return
         cmd = reason_command(pkg.name, as_dep)
         if cmd is None:
-            self._show_toast(f"Skipped a package with an unsafe name: {pkg.name[:60]!r}")
+            self._show_toast(
+                _("Skipped a package with an unsafe name: {name}").format(name=repr(pkg.name[:60]))
+            )
             return
         self._run_single(cmd, "Marking", 1, reason_change=(pkg, as_dep))
+
+    def _failure_message(self, detail: str, status: int) -> str:
+        """What the toast says when a command failed."""
+        if detail:
+            return _("Action failed: {detail}").format(detail=detail)
+        return _("Action failed (exit code {status})").format(status=status)
 
     def _finish_reason_change(self, pkg: Package, as_dep: bool, status: int):
         if status != 0:
             detail = self._last_error_snippet()
-            self.update_status_lbl.set_text("The change was not made.")
+            self.update_status_lbl.set_text(_("The change was not made."))
             self._show_toast(
-                f"Action failed: {detail}" if detail else f"Action failed (exit code {status})",
+                self._failure_message(detail, status),
                 timeout=0,
-                button_label="View log",
+                button_label=_("View log"),
                 button_cb=self._reveal_update_log,
             )
             return
@@ -124,7 +154,10 @@ class ApplyMixin:
         # Whatever it was queued for (an uninstall from Select all, say) no longer applies
         pkg.checked = False
         pkg.marked_remove = False
-        msg = f"{pkg.name} is now marked as {'a dependency' if as_dep else 'explicitly installed'}."
+        if as_dep:
+            msg = _("{name} is now marked as a dependency.").format(name=pkg.name)
+        else:
+            msg = _("{name} is now marked as explicitly installed.").format(name=pkg.name)
         self.footer.set_text(msg)
         self._hide_update_panel()
         self._populate_list()  # the filters (Explicit, Orphans) and the dep tag follow
@@ -149,7 +182,7 @@ class ApplyMixin:
         header.set_margin_bottom(6)
         self.update_spinner = Gtk.Spinner()
         header.append(self.update_spinner)
-        self.update_status_lbl = Gtk.Label(label="Updating…")
+        self.update_status_lbl = Gtk.Label(label=_("Updating…"))
         self.update_status_lbl.set_xalign(0)
         self.update_status_lbl.set_hexpand(True)
         self.update_status_lbl.set_ellipsize(Pango.EllipsizeMode.END)
@@ -157,12 +190,12 @@ class ApplyMixin:
         # Collapsed by default
         self.update_expand_btn = Gtk.Button(icon_name="pan-down-symbolic")
         self.update_expand_btn.add_css_class("flat")
-        self.update_expand_btn.set_tooltip_text("Show details")
+        self.update_expand_btn.set_tooltip_text(_("Show details"))
         self.update_expand_btn.connect("clicked", self._on_toggle_update_log)
         header.append(self.update_expand_btn)
         self.update_close_btn = Gtk.Button(icon_name="window-close-symbolic")
         self.update_close_btn.add_css_class("flat")
-        self.update_close_btn.set_tooltip_text("Hide panel")
+        self.update_close_btn.set_tooltip_text(_("Hide panel"))
         self.update_close_btn.connect("clicked", self._hide_update_panel)
         header.append(self.update_close_btn)
         box.append(header)
@@ -204,14 +237,14 @@ class ApplyMixin:
         showing leaves a blank strip behind (the revealer keeps its old height)."""
         self.update_log_box.set_visible(False)
         self.update_expand_btn.set_icon_name("pan-down-symbolic")
-        self.update_expand_btn.set_tooltip_text("Show details")
+        self.update_expand_btn.set_tooltip_text(_("Show details"))
         self.update_revealer.set_reveal_child(False)
 
     def _on_toggle_update_log(self, btn):
         expanded = self.update_log_box.get_visible()
         self.update_log_box.set_visible(not expanded)
         btn.set_icon_name("pan-up-symbolic" if not expanded else "pan-down-symbolic")
-        btn.set_tooltip_text("Hide details" if not expanded else "Show details")
+        btn.set_tooltip_text(_("Hide details") if not expanded else _("Show details"))
 
     def _apply_updates(self, btn):
         sel = [p for p in self._selectable_pool() if p.checked]
@@ -223,36 +256,39 @@ class ApplyMixin:
         # AUR installs and updates need an AUR helper (yay/paru) to actually run; removals do not
         aur_needs_helper = [p for p in sel if p.repo == "aur" and not p.marked_remove]
         if aur_needs_helper and not aur_helper():
-            names = ", ".join(p.name for p in aur_needs_helper[:3])
-            if len(aur_needs_helper) > 3:
-                names += f", and {len(aur_needs_helper) - 3} more"
+            names = _name_list([p.name for p in aur_needs_helper], 3)
             dlg = Adw.AlertDialog(
-                heading="AUR helper required",
-                body=f"Installing or updating {names} from the AUR needs a helper like "
-                f"yay or paru, which isn't installed. Install one first, "
-                f"then try again.",
+                heading=_("AUR helper required"),
+                body=_(
+                    "Installing or updating {names} from the AUR needs a helper like "
+                    "yay or paru, which isn't installed. Install one first, "
+                    "then try again."
+                ).format(names=names),
             )
-            dlg.add_response("ok", "OK")
+            dlg.add_response("ok", _("OK"))
             dlg.present(self)
             return
 
         # Conflict check (see _classify_batch_conflicts)
         _resolved, unresolved = self._classify_batch_conflicts(sel)
         if unresolved:
-            lines = "\n".join(f"• {p.name} conflicts with {c}" for p, c in unresolved[:5])
-            if len(unresolved) > 5:
-                lines += f"\n…and {len(unresolved) - 5} more"
-            dlg = Adw.AlertDialog(
-                heading="Conflicting packages selected",
-                body=(
-                    f"{lines}\n\nInstalling these while the conflicting "
-                    f"package stays installed can leave pacman/the AUR "
-                    f"helper stuck trying to resolve it. Either uncheck "
-                    f"the install, or also check the conflicting package "
-                    f"so it's removed as part of the same batch."
-                ),
+            lines = "\n".join(
+                _("• {package} conflicts with {other}").format(package=p.name, other=c)
+                for p, c in unresolved[:5]
             )
-            dlg.add_response("ok", "OK")
+            if len(unresolved) > 5:
+                lines += "\n" + _("…and {n} more").format(n=len(unresolved) - 5)
+            dlg = Adw.AlertDialog(
+                heading=_("Conflicting packages selected"),
+                body=_(
+                    "{lines}\n\nInstalling these while the conflicting "
+                    "package stays installed can leave pacman/the AUR "
+                    "helper stuck trying to resolve it. Either uncheck "
+                    "the install, or also check the conflicting package "
+                    "so it's removed as part of the same batch."
+                ).format(lines=lines),
+            )
+            dlg.add_response("ok", _("OK"))
             dlg.present(self)
             return
 
@@ -286,28 +322,28 @@ class ApplyMixin:
         extra, rm_problem = rm_res
         if rm_problem:
             dlg = Adw.AlertDialog(
-                heading="Cannot uninstall",
-                body=(
+                heading=_("Cannot uninstall"),
+                body=_(
                     "Other packages still need what you are removing:\n"
-                    f"{bullet_list(rm_problem, 6)}\n\n"
+                    "{packages}\n\n"
                     "Also select the packages that need it, or uncheck this one."
-                ),
+                ).format(packages=bullet_list(rm_problem, 6)),
             )
-            dlg.add_response("ok", "OK")
+            dlg.add_response("ok", _("OK"))
             dlg.present(self)
             return False
         items, inst_problem = inst_res
         if inst_problem:
             dlg = Adw.AlertDialog(
-                heading="Cannot install or update these packages",
-                body=(
+                heading=_("Cannot install or update these packages"),
+                body=_(
                     "Pacman refuses this selection:\n"
-                    f"{bullet_list(inst_problem, 6)}\n\n"
+                    "{problems}\n\n"
                     "Also select the packages that need them (Updates tab → Select all), "
                     "or uncheck this one."
-                ),
+                ).format(problems=bullet_list(inst_problem, 6)),
             )
-            dlg.add_response("ok", "OK")
+            dlg.add_response("ok", _("OK"))
             dlg.present(self)
             return False
         choices = self._provider_choices_for(sel, items)
@@ -345,8 +381,10 @@ class ApplyMixin:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.set_margin_top(6)
         hint = Gtk.Label(
-            label="A dependency can be met by several packages. Pacman's own choice is "
-            "selected; pick another one if you prefer it."
+            label=_(
+                "A dependency can be met by several packages. Pacman's own choice is "
+                "selected; pick another one if you prefer it."
+            )
         )
         hint.set_wrap(True)
         hint.set_xalign(0)
@@ -357,10 +395,10 @@ class ApplyMixin:
             title = Gtk.Label()
             title.set_xalign(0)
             title.set_margin_top(4)
-            title.set_markup(
-                f"<b>{GLib.markup_escape_text(choice['dep'])}</b>  "
-                f"<small>needed by {GLib.markup_escape_text(choice['needed_by'])}</small>"
+            needed_by = GLib.markup_escape_text(
+                _("needed by {package}").format(package=choice["needed_by"])
             )
+            title.set_markup(f"<b>{GLib.markup_escape_text(choice['dep'])}</b>  <small>{needed_by}</small>")
             drop = Gtk.DropDown.new_from_strings(
                 [self._provider_label(n) for n in choice["providers"]]
             )
@@ -370,7 +408,13 @@ class ApplyMixin:
             rows.append((choice, drop))
         hidden = len(choices) - len(rows)
         if hidden > 0:
-            more = Gtk.Label(label=f"…and {hidden} more, which use pacman's choice.")
+            more = Gtk.Label(
+                label=ngettext(
+                    "…and {n} more, which use pacman's choice.",
+                    "…and {n} more, which use pacman's choice.",
+                    hidden,
+                ).format(n=hidden)
+            )
             more.set_xalign(0)
             more.add_css_class("dim-label")
             box.append(more)
@@ -399,52 +443,64 @@ class ApplyMixin:
         any_installs = bool(installs)
         removal_only = bool(removals) and len(removals) == len(sel)
         if removal_only:
-            names = ", ".join(p.name for p in removals[:5])
-            if len(removals) > 5:
-                names += f", and {len(removals) - 5} more"
-            heading, verb = "Uninstall selected packages?", "Uninstall"
+            names = _name_list([p.name for p in removals], 5)
+            heading, verb = _("Uninstall selected packages?"), _("Uninstall")
             if extra is None:
-                body = (
-                    f"Remove {names} and "
-                    f"{'its' if len(removals) == 1 else 'their'} unused dependencies."
-                )
+                body = ngettext(
+                    "Remove {names} and its unused dependencies.",
+                    "Remove {names} and their unused dependencies.",
+                    len(removals),
+                ).format(names=names)
             elif extra:
-                body = f"Remove {names} and these unused dependencies:\n{bullet_list(extra)}"
+                body = _("Remove {names} and these unused dependencies:\n{dependencies}").format(
+                    names=names, dependencies=bullet_list(extra)
+                )
             else:
-                body = f"Remove {names}."
+                body = _("Remove {names}.").format(names=names)
         elif removals or (any_installs and not all_installs):
-            heading, verb = "Apply selected changes?", "Apply"
-            body = (
-                f"{verb} {len(sel)} package(s)"
-                + (f", including {len(removals)} removal(s)" if removals else "")
-                + "."
-            )
+            heading, verb = _("Apply selected changes?"), _("Apply")
+            if removals:
+                body = ngettext(
+                    "Apply {n} package(s), including {removals} removal(s).",
+                    "Apply {n} package(s), including {removals} removal(s).",
+                    len(sel),
+                ).format(n=len(sel), removals=len(removals))
+            else:
+                body = ngettext(
+                    "Apply {n} package(s).", "Apply {n} package(s).", len(sel)
+                ).format(n=len(sel))
         elif all_installs:
-            heading, verb = "Install selected packages?", "Install"
-            body = f"{verb} {len(sel)} package(s)."
+            heading, verb = _("Install selected packages?"), _("Install")
+            body = ngettext(
+                "Install {n} package(s).", "Install {n} package(s).", len(sel)
+            ).format(n=len(sel))
         else:
-            heading, verb = "Update selected packages?", "Update"
-            body = f"{verb} {len(sel)} package(s)."
-        if extra and not removal_only:
-            body += f"\n\nThese unused dependencies will be removed too:\n{bullet_list(extra)}"
-        if needed and not removal_only:
-            body += (
-                "\n\nPacman will also install or update these, because the selection "
-                f"needs them:\n{bullet_list(needed, 8)}"
+            heading, verb = _("Update selected packages?"), _("Update")
+            body = ngettext("Update {n} package(s).", "Update {n} package(s).", len(sel)).format(
+                n=len(sel)
             )
+        if extra and not removal_only:
+            body += "\n\n" + _("These unused dependencies will be removed too:\n{dependencies}").format(
+                dependencies=bullet_list(extra)
+            )
+        if needed and not removal_only:
+            body += "\n\n" + _(
+                "Pacman will also install or update these, because the selection "
+                "needs them:\n{packages}"
+            ).format(packages=bullet_list(needed, 8))
         # Partial upgrade risk warning
         if (
             any(not p.installed and p.repo in ("pacman", "aur") for p in sel)
             and self._local_db_has_pending()
         ):
-            body += (
-                "\n\nThere are updates waiting to be processed. It is recommended "
+            body += "\n\n" + _(
+                "There are updates waiting to be processed. It is recommended "
                 "that you perform a full update before installing new packages to "
                 "avoid a partial system update (Updates tab → Select all). "
                 "You can still start the installation right now."
             )
         dlg = Adw.AlertDialog(heading=heading, body=body)
-        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("cancel", _("Cancel"))
         dlg.add_response("apply", verb)
         # A pure removal batch gets the destructive (red) styling instead
         appearance = (
@@ -490,7 +546,7 @@ class ApplyMixin:
             return
         self._review_busy = True
         self.apply_btn.set_sensitive(False)
-        self.footer.set_text("Checking PKGBUILD changes…")
+        self.footer.set_text(_("Checking PKGBUILD changes…"))
         threading.Thread(target=self._bg_pkgbuild_review, args=(sel, aur), daemon=True).start()
 
     def _bg_pkgbuild_review(self, sel: list, pkgs: list):
@@ -532,7 +588,7 @@ class ApplyMixin:
             self._toast_new_install_check(reviews)
             self._do_apply(sel)
         elif all(r.get("unchanged") for r in shown):
-            self._show_toast("No PKGBUILD changes since the installed versions.")
+            self._show_toast(_("No PKGBUILD changes since the installed versions."))
             self._do_apply(sel)
         else:
             self._show_pkgbuild_review(sel, shown)
@@ -544,7 +600,9 @@ class ApplyMixin:
         if not checked:
             return
         names = ", ".join(r["name"] for r in checked[:3]) + ("…" if len(checked) > 3 else "")
-        self._show_toast(f"Checked the PKGBUILD of {names}: no suspicious patterns found.")
+        self._show_toast(
+            _("Checked the PKGBUILD of {names}: no suspicious patterns found.").format(names=names)
+        )
 
     def _security_strip(self, reviews: list):
         """The result of the security check, above the diff and apart from it: it is not part of
@@ -579,7 +637,9 @@ class ApplyMixin:
     def _show_pkgbuild_review(self, sel: list, reviews: list) -> Adw.Window:
         """Read-only diff of the PKGBUILDs; Continue starts the update, Cancel leaves it."""
         installing = all(r.get("new_install") for r in reviews)
-        title = "Review PKGBUILD before installing" if installing else "Review PKGBUILD changes"
+        title = (
+            _("Review PKGBUILD before installing") if installing else _("Review PKGBUILD changes")
+        )
         win = Adw.Window(transient_for=self, modal=True, title=title)
         win.set_default_size(920, 660)
         buf = Gtk.TextBuffer()
@@ -618,11 +678,11 @@ class ApplyMixin:
         scroller.set_vexpand(True)
 
         dangerous = any(worst_tier(r.get("findings", [])) == RED for r in reviews)
-        cancel = Gtk.Button(label="Cancel")
+        cancel = Gtk.Button(label=_("Cancel"))
         if dangerous:
-            go_label = "Install anyway"
+            go_label = _("Install anyway")
         else:
-            go_label = "Continue install" if installing else "Continue update"
+            go_label = _("Continue install") if installing else _("Continue update")
         go = Gtk.Button(label=go_label)
         go.add_css_class("destructive-action" if dangerous else "suggested-action")
         cancel.connect("clicked", lambda _b: win.close())
@@ -634,14 +694,19 @@ class ApplyMixin:
         bar.append(cancel)
         bar.append(go)
 
+        n_reviews = len(reviews)
+        if dangerous:
+            subtitle = ngettext(
+                "{n} AUR package to review — something looks dangerous",
+                "{n} AUR packages to review — something looks dangerous",
+                n_reviews,
+            ).format(n=n_reviews)
+        else:
+            subtitle = ngettext(
+                "{n} AUR package to review", "{n} AUR packages to review", n_reviews
+            ).format(n=n_reviews)
         header = Adw.HeaderBar()
-        header.set_title_widget(
-            Adw.WindowTitle(
-                title=title,
-                subtitle=f"{len(reviews)} AUR package{'s' if len(reviews) != 1 else ''} to review"
-                + (" \u2014 something looks dangerous" if dangerous else ""),
-            )
-        )
+        header.set_title_widget(Adw.WindowTitle(title=title, subtitle=subtitle))
         content = Adw.ToolbarView()
         content.add_top_bar(header)
         # The security result gets its own strip: inside the text it looked like part of the diff
@@ -674,9 +739,11 @@ class ApplyMixin:
         if not rejected:
             return sel
         rej_ids = {id(p) for p in rejected}
-        msg = f"Skipped {len(rejected)} package(s) with unsafe names: " + ", ".join(
-            repr(p.name)[:60] for p in rejected[:3]
-        )
+        msg = ngettext(
+            "Skipped {n} package(s) with unsafe names: {names}",
+            "Skipped {n} package(s) with unsafe names: {names}",
+            len(rejected),
+        ).format(n=len(rejected), names=", ".join(repr(p.name)[:60] for p in rejected[:3]))
         log.warning("%s", msg)
         self.footer.set_text(msg)
         return [p for p in sel if id(p) not in rej_ids]
@@ -701,14 +768,16 @@ class ApplyMixin:
 
     def _ask_flatpak_scope(self, sel: list, remotes: list):
         dlg = Adw.AlertDialog(
-            heading="Where should the app be installed?",
-            body=f"{', '.join(remotes)} is set up both for all users (system) and for you only (user).",
+            heading=_("Where should the app be installed?"),
+            body=_(
+                "{remotes} is set up both for all users (system) and for you only (user)."
+            ).format(remotes=", ".join(remotes)),
         )
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("user", "Only for me")
-        dlg.add_response("system", "For all users")
+        dlg.add_response("cancel", _("Cancel"))
+        dlg.add_response("user", _("Only for me"))
+        dlg.add_response("system", _("For all users"))
         dlg.set_close_response("cancel")
-        remember = Gtk.CheckButton(label="Remember my choice")
+        remember = Gtk.CheckButton(label=_("Remember my choice"))
         dlg.set_extra_child(remember)
         dlg.connect("response", self._on_flatpak_scope_response, sel, remember)
         dlg.present(self)
@@ -778,7 +847,7 @@ class ApplyMixin:
         if on and not self._inhibit_cookie:
             flags = Gtk.ApplicationInhibitFlags.LOGOUT | Gtk.ApplicationInhibitFlags.SUSPEND
             self._inhibit_cookie = app.inhibit(
-                self, flags, "Pakchan is installing, updating or removing packages"
+                self, flags, _("Pakchan is installing, updating or removing packages")
             )
         elif not on and self._inhibit_cookie:
             app.uninhibit(self._inhibit_cookie)
@@ -792,13 +861,15 @@ class ApplyMixin:
             return
         self._quit_dialog_open = True
         dlg = Adw.AlertDialog(
-            heading="Packages are still being changed",
-            body="Pakchan is installing, updating or removing packages. Quitting now can "
-            "leave them half-installed and the package database inconsistent. Please wait "
-            "until it has finished.",
+            heading=_("Packages are still being changed"),
+            body=_(
+                "Pakchan is installing, updating or removing packages. Quitting now can "
+                "leave them half-installed and the package database inconsistent. Please wait "
+                "until it has finished."
+            ),
         )
-        dlg.add_response("wait", "Keep Waiting")
-        dlg.add_response("quit", "Quit Anyway")
+        dlg.add_response("wait", _("Keep Waiting"))
+        dlg.add_response("quit", _("Quit Anyway"))
         dlg.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("wait")
         dlg.set_close_response("wait")
@@ -814,7 +885,7 @@ class ApplyMixin:
     def _busy_toast(self) -> bool:
         """True, after telling the user, when an action is already running."""
         if self.action_running:
-            self._show_toast("Another action is still running.")
+            self._show_toast(_("Another action is still running."))
         return self.action_running
 
     def _run_single(
@@ -844,7 +915,7 @@ class ApplyMixin:
         self.apply_btn.set_sensitive(False)
         self._action_started()
         self.update_close_btn.set_sensitive(False)
-        text = text or f"{verb} {count} package(s)…"
+        text = text or _progress_text(verb, count)
         self.update_status_lbl.set_text(text)
         self.footer.set_text(text)
         self.update_revealer.set_reveal_child(True)
@@ -876,7 +947,7 @@ class ApplyMixin:
 
     def _on_vte_spawned(self, terminal, pid, error):
         if error:
-            self.update_status_lbl.set_text(f"Failed to start update: {error}")
+            self.update_status_lbl.set_text(_("Failed to start update: {error}").format(error=error))
             self._action_stopped()
             self._drop_action_files()
             self.update_close_btn.set_sensitive(True)
@@ -930,7 +1001,7 @@ class ApplyMixin:
                 start_new_session=True,
             )
         except (OSError, ValueError, subprocess.SubprocessError) as e:
-            self.update_status_lbl.set_text(f"Failed to start update: {e}")
+            self.update_status_lbl.set_text(_("Failed to start update: {error}").format(error=e))
             self._action_stopped()
             self._drop_action_files()
             self.update_close_btn.set_sensitive(True)
@@ -990,7 +1061,7 @@ class ApplyMixin:
         self.update_revealer.set_reveal_child(True)
         self.update_log_box.set_visible(True)
         self.update_expand_btn.set_icon_name("pan-up-symbolic")
-        self.update_expand_btn.set_tooltip_text("Hide details")
+        self.update_expand_btn.set_tooltip_text(_("Hide details"))
 
     def _update_finished(self, status: int):
         self._action_stopped()
@@ -1007,10 +1078,11 @@ class ApplyMixin:
             return False
         ok = status == 0
         msg = (
-            "Update finished — refreshing package list…"
+            _("Update finished — refreshing package list…")
             if ok
-            else f"Update process exited with an error (code {status}) — "
-            f"refreshing package list anyway…"
+            else _("Update process exited with an error (code {status}) — refreshing package list anyway…").format(
+                status=status
+            )
         )
         self.update_status_lbl.set_text(msg)
         self.footer.set_text(msg)
@@ -1020,13 +1092,10 @@ class ApplyMixin:
                 self._explain_pending_failure(detail)
             else:
                 # A toast survives the status label getting overwritten
-                toast_msg = (
-                    f"Action failed: {detail}" if detail else f"Action failed (exit code {status})"
-                )
                 self._show_toast(
-                    toast_msg,
+                    self._failure_message(detail, status),
                     timeout=0,
-                    button_label="View log",
+                    button_label=_("View log"),
                     button_cb=self._reveal_update_log,
                 )
         # Re-read real package state instead of trusting stale UI flags
@@ -1035,17 +1104,17 @@ class ApplyMixin:
 
     def _explain_pending_failure(self, detail: str):
         """An installation failed while updates are waiting: say what that usually means."""
-        body = (
+        body = _(
             "Updates are waiting for your system, and the package you chose probably needs "
             "newer packages than your system has. Installing it on its own would leave the "
             "system partly upgraded, so it was refused. Update the system first, then try again."
         )
         if detail:
-            body += f"\n\nLast message: {detail}"
-        dlg = Adw.AlertDialog(heading="The installation failed", body=body)
-        dlg.add_response("close", "Close")
-        dlg.add_response("log", "View log")
-        dlg.add_response("updates", "Show updates")
+            body += "\n\n" + _("Last message: {detail}").format(detail=detail)
+        dlg = Adw.AlertDialog(heading=_("The installation failed"), body=body)
+        dlg.add_response("close", _("Close"))
+        dlg.add_response("log", _("View log"))
+        dlg.add_response("updates", _("Show updates"))
         dlg.set_response_appearance("updates", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_default_response("updates")
         dlg.set_close_response("close")

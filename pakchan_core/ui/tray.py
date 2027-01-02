@@ -8,6 +8,7 @@ from typing import ClassVar
 
 from gi.repository import Gio, GLib
 
+from ..i18n import N_, _
 from ..util import config_home, dbg
 
 log = logging.getLogger("pakchan.tray")
@@ -176,11 +177,11 @@ class TrayIcon:
     ITEM_PATH, MENU_PATH = "/StatusNotifierItem", "/MenuBar"
     WATCHER = "org.kde.StatusNotifierWatcher"
     ENTRIES = (
-        (1, "Open Pakchan", "open"),
-        (2, "Check for updates", "updates"),
+        (1, N_("Open Pakchan"), "open"),
+        (2, N_("Check for updates"), "updates"),
         (3, None, None),
-        (4, "Quit", "quit"),
-    )  # id, label, action (None = separator)
+        (4, N_("Quit"), "quit"),
+    )  # id, label, action (None = separator); the label is shown with _()
     _ITEM_PROPS: ClassVar = {
         "Category": ("s", "ApplicationStatus"),
         "Id": ("s", APP_ID),
@@ -325,7 +326,7 @@ class TrayIcon:
         if label is None:
             return {"type": GLib.Variant("s", "separator")}
         return {
-            "label": GLib.Variant("s", label),
+            "label": GLib.Variant("s", _(label)),
             "enabled": GLib.Variant("b", True),
             "visible": GLib.Variant("b", True),
         }
