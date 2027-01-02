@@ -103,14 +103,14 @@ class PrefsMixin:
             self._combo_pref(
                 _("Color scheme"),
                 "theme",
-                [(_("Follow system"), "system"), (_("Light"), "light"), (_("Dark"), "dark")],
+                [(_("Automatic"), "system"), (_("Light"), "light"), (_("Dark"), "dark")],
             )
         )
         look.add(theme)
         language = Adw.PreferencesGroup(
             title=_("Language"), description=_("Restart Pakchan to apply this setting.")
         )
-        languages = [(_("Follow system"), "")] + [
+        languages = [(_("Automatic"), "")] + [
             (language_name(code), code) for code in available_languages()
         ]
         language.add(self._combo_pref(_("Interface language"), "language", languages))

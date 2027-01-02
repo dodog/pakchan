@@ -395,18 +395,24 @@ class PakchanWindow(
         # Main layout
         self.paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         self.paned.set_vexpand(True)
+        pkg_panel = self._build_pkg_panel()
+        pkg_panel.set_hexpand(True)
+        self.paned.set_start_child(pkg_panel)
+        self.paned.set_end_child(self._build_detail_panel())
+        # Both grow and shrink with the window
+        self.paned.set_resize_start_child(True)
+        self.paned.set_shrink_start_child(True)
+        self.paned.set_resize_end_child(True)
+        self.paned.set_shrink_end_child(False)
+        self._halve_paned_when_shown()
 
-        # Categories sit in a side panel that folds into an overlay when the window is narrow
+        # Categories sit in a side panel that folds into an overlay when there is little room
         left = Adw.OverlaySplitView()
         left.set_sidebar(self._build_sidebar())
         left.set_min_sidebar_width(162)
         left.set_max_sidebar_width(200)
         left.set_sidebar_width_fraction(0.2)
-        pkg_panel = self._build_pkg_panel()
-        pkg_panel.set_hexpand(True)
-        left.set_content(pkg_panel)
-        # Minimum width
-        left.set_size_request(300, -1)
+        left.set_content(self.paned)
         self.split = left
         left.bind_property(
             "show-sidebar",
@@ -414,22 +420,28 @@ class PakchanWindow(
             "active",
             GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
         )
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 880sp"))
+        # The bin judges its own width and has a minimum size of its own, so what the columns ask
+        # for (longer texts in another language) cannot push the categories out of the window.
+        # 640 = the list (300) and the details (320).
+        split_bin = Adw.BreakpointBin()
+        split_bin.set_size_request(640, 200)
+        split_bin.set_child(left)
+        # Plain pixels, not sp: sp grows with the text size of the desktop and folded the
+        # categories on a wide window. Room for the categories (up to 200) and both columns.
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 900px"))
         narrow.add_setter(left, "collapsed", True)
-        narrow.add_setter(self.sidebar_toggle, "visible", True)
-        self.add_breakpoint(narrow)
-        self.paned.set_start_child(left)
-        self.paned.set_resize_start_child(True)
-        self.paned.set_shrink_start_child(True)
-        self.paned.set_end_child(self._build_detail_panel())
-        self.paned.set_resize_end_child(False)
-        self.paned.set_shrink_end_child(False)
-        self.paned.set_position(780)
+        split_bin.add_breakpoint(narrow)
+        # The button that brings the folded categories back is shown exactly then
+        left.connect(
+            "notify::collapsed",
+            lambda *_a: self.sidebar_toggle.set_visible(left.get_collapsed()),
+        )
+        self.split_bin = split_bin
 
         self.stack = Gtk.Stack()
         self.stack.set_vexpand(True)
         self.stack.add_named(self.status_page, "loading")
-        self.stack.add_named(self.paned, "main")
+        self.stack.add_named(split_bin, "main")
         root.append(self.stack)
 
         # Integrated update panel
@@ -464,6 +476,19 @@ class PakchanWindow(
         style = Adw.StyleManager.get_default()
         style.connect("notify::dark", self._on_dark_changed)
         self._on_dark_changed(style, None)
+
+    def _halve_paned_when_shown(self):
+        """Give the list and the details the same width as soon as the paned has a size. After
+        that both columns resize with the window, so they keep the same share."""
+
+        def tick(paned, _clock):
+            width = paned.get_width()
+            if width < 2:
+                return GLib.SOURCE_CONTINUE  # not shown yet (the loading page is)
+            paned.set_position(width // 2)
+            return GLib.SOURCE_REMOVE
+
+        self.paned.add_tick_callback(tick)
 
     def _on_dark_changed(self, style, _pspec):
         if style.get_dark():

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 22:47+0100\n"
+"POT-Creation-Date: 2027-01-02 11:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -872,7 +872,7 @@ msgstr ""
 msgid "Checked the PKGBUILD of {names}: no suspicious patterns found."
 msgstr ""
 
-#: pakchan_core/ui/apply.py:641 pakchan_core/ui/preferences.py:202
+#: pakchan_core/ui/apply.py:641 pakchan_core/ui/preferences.py:206
 msgid "Review PKGBUILD before installing"
 msgstr ""
 
@@ -1173,7 +1173,7 @@ msgstr ""
 msgid "↻ Refresh"
 msgstr ""
 
-#: pakchan_core/ui/detail.py:334 pakchan_core/ui/preferences.py:224
+#: pakchan_core/ui/detail.py:334 pakchan_core/ui/preferences.py:228
 #: pakchan.py:347
 msgid "Submit changelog source"
 msgstr ""
@@ -1449,7 +1449,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: pakchan_core/ui/package_list.py:136 pakchan_core/ui/preferences.py:119
+#: pakchan_core/ui/package_list.py:136 pakchan_core/ui/preferences.py:123
 msgid "Sort order"
 msgstr ""
 
@@ -1587,7 +1587,7 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:52 pakchan_core/ui/preferences.py:290
+#: pakchan_core/ui/preferences.py:52 pakchan_core/ui/preferences.py:294
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -1608,7 +1608,8 @@ msgid "Color scheme"
 msgstr ""
 
 #: pakchan_core/ui/preferences.py:106 pakchan_core/ui/preferences.py:113
-msgid "Follow system"
+#: pakchan_core/ui/preferences.py:250 pakchan_core/ui/preferences.py:258
+msgid "Automatic"
 msgstr ""
 
 #: pakchan_core/ui/preferences.py:106
@@ -1620,213 +1621,217 @@ msgid "Dark"
 msgstr ""
 
 #: pakchan_core/ui/preferences.py:111
-msgid "Startup"
-msgstr ""
-
-#: pakchan_core/ui/preferences.py:111
-msgid "Used the next time Pakchan starts."
-msgstr ""
-
-#: pakchan_core/ui/preferences.py:116
 msgid "Language"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:117
+#: pakchan_core/ui/preferences.py:111
+msgid "Restart Pakchan to apply this setting."
+msgstr ""
+
+#: pakchan_core/ui/preferences.py:116
+msgid "Interface language"
+msgstr ""
+
+#: pakchan_core/ui/preferences.py:119
+msgid "Startup"
+msgstr ""
+
+#: pakchan_core/ui/preferences.py:119
+msgid "Restart Pakchan to apply these settings."
+msgstr ""
+
+#: pakchan_core/ui/preferences.py:121
 msgid "Start page"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:122
+#: pakchan_core/ui/preferences.py:126
 msgid "Background"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:125
+#: pakchan_core/ui/preferences.py:129
 msgid "Minimize to tray"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:127
+#: pakchan_core/ui/preferences.py:131
 msgid ""
 "Closing the window minimizes Pakchan to the tray. Quit from the tray menu or "
 "with Ctrl+Q."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:137
+#: pakchan_core/ui/preferences.py:141
 msgid "Start at login"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:137
+#: pakchan_core/ui/preferences.py:141
 msgid "Starts minimized to the tray."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:147
+#: pakchan_core/ui/preferences.py:151
 msgid "No tray found"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:148
+#: pakchan_core/ui/preferences.py:152
 #, python-brace-format
 msgid "On GNOME, install the {link}."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:150
+#: pakchan_core/ui/preferences.py:154
 msgid "AppIndicator extension"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:158 pakchan_core/ui/preferences.py:160
+#: pakchan_core/ui/preferences.py:162 pakchan_core/ui/preferences.py:164
 msgid "Sources"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:160
+#: pakchan_core/ui/preferences.py:164
 msgid "Turn on/off package sources."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:176
+#: pakchan_core/ui/preferences.py:180
 msgid "Install apps for"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:179
+#: pakchan_core/ui/preferences.py:183
 msgid "Ask me"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:180
+#: pakchan_core/ui/preferences.py:184
 msgid "Everyone (system)"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:181
+#: pakchan_core/ui/preferences.py:185
 msgid "Only me (user)"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:183
+#: pakchan_core/ui/preferences.py:187
 msgid ""
 "Used when a remote such as Flathub is set up both system-wide and for your "
 "user."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:188
+#: pakchan_core/ui/preferences.py:192
 msgid "AUR safety"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:190
+#: pakchan_core/ui/preferences.py:194
 msgid "Review PKGBUILD changes before updating"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:192
+#: pakchan_core/ui/preferences.py:196
 msgid ""
 "Shows what changed in the PKGBUILD and install scripts since the version you "
 "have installed, and asks before the update goes on."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:204
+#: pakchan_core/ui/preferences.py:208
 msgid ""
 "Shows the PKGBUILD and install scripts of a new AUR package, with the "
 "security check, and asks before it is installed, even when nothing "
 "suspicious is found."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:215 pakchan_core/ui/preferences.py:233
+#: pakchan_core/ui/preferences.py:219 pakchan_core/ui/preferences.py:237
 msgid "Changelogs"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:217
+#: pakchan_core/ui/preferences.py:221
 msgid "Help other users"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:219
+#: pakchan_core/ui/preferences.py:223
 msgid ""
 "Add a changelog source to the community database if Pakchan doesn't "
 "currently display it. This will help improve the shared database."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:224
+#: pakchan_core/ui/preferences.py:228
 msgid "Opens a short form in your browser."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:226
+#: pakchan_core/ui/preferences.py:230
 msgid "Open form"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:236
+#: pakchan_core/ui/preferences.py:240
 msgid "Keep results for"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:238
+#: pakchan_core/ui/preferences.py:242
 #, python-brace-format
 msgid "{n} day"
 msgid_plural "{n} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pakchan_core/ui/preferences.py:241
+#: pakchan_core/ui/preferences.py:245
 msgid "Applies to lookups from now on; clear the cache to fetch again."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:244
+#: pakchan_core/ui/preferences.py:248
 msgid "Versions per package"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:246 pakchan_core/ui/preferences.py:254
-msgid "Automatic"
-msgstr ""
-
-#: pakchan_core/ui/preferences.py:252
+#: pakchan_core/ui/preferences.py:256
 msgid "Lines per version"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:259
+#: pakchan_core/ui/preferences.py:263
 msgid "Clear changelog cache"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:260
+#: pakchan_core/ui/preferences.py:264
 msgid "Forget every saved changelog so it is looked up again."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:262
+#: pakchan_core/ui/preferences.py:266
 msgid "Clear"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:272
+#: pakchan_core/ui/preferences.py:276
 msgid "Shortcuts"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:321
+#: pakchan_core/ui/preferences.py:325
 msgid "Could not change the start-at-login entry."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:344
+#: pakchan_core/ui/preferences.py:348
 msgid "Cleared"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:348
+#: pakchan_core/ui/preferences.py:352
 #, python-brace-format
 msgid "Changelog cache cleared ({count} saved result)."
 msgid_plural "Changelog cache cleared ({count} saved results)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: pakchan_core/ui/preferences.py:364
+#: pakchan_core/ui/preferences.py:368
 msgid ""
 "A PAMAC-like package manager for Manjaro/Arch Linux with real changelogs for "
 "Pacman, AUR, Flatpak, and Snap."
 msgstr ""
 
 #. Translators: put your own name here (and your e-mail or web page if you like)
-#: pakchan_core/ui/preferences.py:379
+#: pakchan_core/ui/preferences.py:383
 msgid "translator-credits"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:380
+#: pakchan_core/ui/preferences.py:384
 msgid "Donate"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:405
+#: pakchan_core/ui/preferences.py:409
 msgid "GitHub token"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:407
+#: pakchan_core/ui/preferences.py:411
 msgid ""
 "Usually not necessary. The token increases GitHub's limit from 60 requests "
 "per hour to 5000. It needs no permissions."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:413
+#: pakchan_core/ui/preferences.py:417
 msgid ""
 "How to get one:\n"
 "1. Open the link below and log in to GitHub.\n"
@@ -1834,70 +1839,70 @@ msgid ""
 "3. Copy the token (it starts with ghp_) and paste it here."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:425
+#: pakchan_core/ui/preferences.py:429
 msgid "Create a token on GitHub"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:430
+#: pakchan_core/ui/preferences.py:434
 msgid "A token is saved — paste a new one to replace it"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:432
+#: pakchan_core/ui/preferences.py:436
 msgid "Paste your token here"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:438
+#: pakchan_core/ui/preferences.py:442
 msgid "Remove the saved token"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:439
+#: pakchan_core/ui/preferences.py:443
 msgid "Remove"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:451
+#: pakchan_core/ui/preferences.py:455
 #, python-brace-format
 msgid "Saved in {path}, readable only by you. Pakchan sends it only to GitHub."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:465
+#: pakchan_core/ui/preferences.py:469
 msgid "GitHub token removed."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:471
+#: pakchan_core/ui/preferences.py:475
 msgid "No token entered — nothing was changed."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:475
+#: pakchan_core/ui/preferences.py:479
 msgid ""
 "That doesn't look like a GitHub token. Copy the whole token, starting with "
 "ghp_ or github_pat_."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:481
+#: pakchan_core/ui/preferences.py:485
 msgid "Checking the token with GitHub…"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:495
+#: pakchan_core/ui/preferences.py:499
 msgid "GitHub rejected this token, so it was not saved. Check your token."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:501
+#: pakchan_core/ui/preferences.py:505
 #, python-brace-format
 msgid "Could not save the token: {error}"
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:507
+#: pakchan_core/ui/preferences.py:511
 #, python-brace-format
 msgid "GitHub token saved — {limit} lookup per hour."
 msgid_plural "GitHub token saved — {limit} lookups per hour."
 msgstr[0] ""
 msgstr[1] ""
 
-#: pakchan_core/ui/preferences.py:512
+#: pakchan_core/ui/preferences.py:516
 msgid "GitHub token saved."
 msgstr ""
 
-#: pakchan_core/ui/preferences.py:516
+#: pakchan_core/ui/preferences.py:520
 msgid ""
 "GitHub token saved, but it could not be checked right now (no connection?)."
 msgstr ""

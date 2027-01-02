@@ -59,6 +59,7 @@ class ListMixin:
             lbl = Gtk.Label(label=_(heading))
             lbl.add_css_class("sidebar-hdr")
             lbl.set_xalign(0)
+            lbl.set_ellipsize(Pango.EllipsizeMode.END)
             sb.append(lbl)
             for key in keys:
                 label, icon = pages[key]
@@ -84,6 +85,7 @@ class ListMixin:
         lw = Gtk.Label(label=label)
         lw.set_xalign(0)
         lw.set_hexpand(True)
+        lw.set_ellipsize(Pango.EllipsizeMode.END)
         row.append(lw)
         btn.set_child(row)
         return btn
@@ -151,7 +153,12 @@ class ListMixin:
         # Apply button stays always visible now that any checkbox can mean removal
         tb.append(self.apply_btn)
 
-        box.append(tb)
+        # The toolbar scrolls sideways when the pane is too narrow for it, instead of asking for
+        # a wider pane (longer texts in another language would push the categories out)
+        tb_scroll = Gtk.ScrolledWindow()
+        tb_scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        tb_scroll.set_child(tb)
+        box.append(tb_scroll)
         box.append(Gtk.Separator())
 
         sc = Gtk.ScrolledWindow()
