@@ -79,7 +79,6 @@ class DetailMixin:
         self.d_desc.set_margin_start(12)
         self.d_desc.set_margin_end(12)
         self.d_desc.set_margin_bottom(8)
-        self.d_desc.add_css_class("dim-label")
         self.d_desc.set_wrap(True)
         self.d_desc.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.d_desc.set_hexpand(True)
@@ -162,6 +161,14 @@ class DetailMixin:
         lab.set_size_request(112, -1)
         lab.set_xalign(0)
         lab.set_valign(Gtk.Align.START)
+        # A very long name wraps instead of pushing every value to the right
+        lab.set_wrap(True)
+        lab.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        lab.set_max_width_chars(16)
+        # All the names of one tab are as wide as the longest, so the values line up
+        group = getattr(self, "_info_group", None)
+        if group is not None:
+            group.add_widget(lab)
         return lab
 
     def _info_names_row(self, label: str, names: list[str]):
@@ -202,11 +209,11 @@ class DetailMixin:
         if is_url and is_http_url(value):
             btn = Gtk.LinkButton(uri=value)
             btn.set_label(value)
+            btn.add_css_class("pk-link")  # no padding of its own: it lines up with the other values
             btn.set_halign(Gtk.Align.START)
             inner = btn.get_child()
             if inner:
-                inner.set_ellipsize(Pango.EllipsizeMode.END)
-                inner.set_max_width_chars(34)
+                inner.set_ellipsize(Pango.EllipsizeMode.END)  # only when the column is really narrow
             hb.append(btn)
         else:
             v = Gtk.Label(label=value or "—")
@@ -219,6 +226,7 @@ class DetailMixin:
         self.d_box.append(hb)
 
     def _render_info(self, pkg: Package):
+        self._info_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._info_row(_("Source"), pkg.repo.upper())
         # Show the raw technical identifier
         if pkg.display_name and pkg.display_name != pkg.name:

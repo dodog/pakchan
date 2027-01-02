@@ -300,6 +300,7 @@ class PakchanWindow(
         .update-panel  {background:alpha(currentColor,0.03);
                         border-top:1px solid alpha(currentColor,0.12);}
         .update-log    {font-family:monospace;font-size:0.9em;padding:6px 10px;}
+        .pk-link       {padding:0;min-height:0;min-width:0;}
         .action-install{color:@success_color;}
         .action-update {color:@accent_color;}
         .action-remove {color:@error_color;}
@@ -392,14 +393,14 @@ class PakchanWindow(
         self.status_page.set_icon_name("system-software-update-symbolic")
         self.status_page.set_vexpand(True)
 
-        # Main layout
+        # Main layout: the categories, then the package list and the details side by side
         self.paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         self.paned.set_vexpand(True)
         pkg_panel = self._build_pkg_panel()
         pkg_panel.set_hexpand(True)
         self.paned.set_start_child(pkg_panel)
         self.paned.set_end_child(self._build_detail_panel())
-        # Both grow and shrink with the window
+        # Both grow and shrink with the window, so the list and the details keep the same share
         self.paned.set_resize_start_child(True)
         self.paned.set_shrink_start_child(True)
         self.paned.set_resize_end_child(True)
