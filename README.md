@@ -100,6 +100,10 @@ python3 pakchan.py
 - Flatpak: install `flatpak` and add the Flathub remote
 - Snap: install `snapd` and make sure `snapd.socket` is running
 
+**Installing a new package fails with "breaks dependency"?**
+
+The repositories are newer than your system, and the package needs a newer library than the one you have. Installing it alone would leave the system partly upgraded, so pacman refuses. Pakchan shows a hint when this happens. Update everything first (Updates → *Select all*), then install the package again.
+
 **Changelog shows "not available"?**
 
 - Some small or niche packages publish no release notes anywhere; Pakchan then shows a link to the project instead
@@ -110,7 +114,7 @@ python3 pakchan.py
 
 Pakchan reads GitHub release notes from each project's public release feed, which has no hourly limit, so you normally don't need to do anything. Only when a feed can't be read does it fall back to GitHub's API, which allows just 60 anonymous requests per hour. If you ever run into that, you can raise it to 5000 with a free GitHub token. It needs no permissions, because Pakchan only reads public release notes:
 
-1. In Pakchan, open **Preferences** (menu → Preferences, or Ctrl+,) and go to the **GitHub** tab.
+1. In Pakchan, open the menu (☰) → **Preferences** → **GitHub**.
 2. Click **Create a token on GitHub**, log in, leave all the boxes unticked and click **Generate token**.
 3. Copy the token (it starts with `ghp_`), paste it into the field and click **Save**.
 
@@ -151,6 +155,32 @@ Pakchan stores changelog source mappings in `data/mappings.json`, which is fetch
 | `forgejo`        | —          | Direct Forgejo/Gitea/Codeberg repo (`host`/`repo`) — uses the Releases/Tags APIs |
 | `release_pages`  | —          | Any URL scraped with the generic, best-effort release-notes parser |
 | `custom`         | `text_file`| Plain text (or Markdown) changelog file                   |
+
+
+## 🌍 Translation
+
+Pakchan uses [gettext](https://www.gnu.org/software/gettext/). All the texts are in one file per language, `po/<code>.po`, and you don't need to write any code. Slovak (`po/sk.po`) is there as an example.
+
+**Add a new language**
+
+1. Fork and clone the repo, and install gettext: `sudo pacman -S gettext`.
+2. Create the file for your language, with its [code](https://www.gnu.org/software/gettext/manual/html_node/Usual-Language-Codes.html) (`de`, `cs`, `pt_BR`, …):
+   ```bash
+   ./update-po.sh new de
+   ```
+   This also adds the code to `po/LINGUAS`.
+3. Open `po/de.po` in a translation editor such as [Poedit](https://poedit.net/).
+4. Test it (no install needed):
+   ```bash
+   ./update-po.sh              # checks the file and compiles it into locale/
+   LANGUAGE=de python3 pakchan.py
+   ```
+5. Add the name of your language, written in that language, to `LANGUAGE_NAMES` in `pakchan_core/i18n.py` (for example `"de": "Deutsch"`). 
+6. Open a pull request with `po/de.po`, `po/LINGUAS` and that one line of `i18n.py`.
+
+**Improve or update a translation**
+
+Run `./update-po.sh`. It merges the new texts of the program into every `po/*.po` file. 
 
 
 ## ❤️ Support
